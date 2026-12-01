@@ -42,6 +42,7 @@ extension VisualMode {
     func makeControls() -> AnyView { AnyView(EmptyView()) }
 }
 
+@MainActor
 enum VisualModes {
     static let all: [any VisualMode.Type] = [
         WaterfallMode.self,

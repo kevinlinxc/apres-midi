@@ -1,4 +1,5 @@
 import UIKit
+import RealityKit
 
 enum Palette {
     /// Soft notes are cool blue, loud notes are hot red.

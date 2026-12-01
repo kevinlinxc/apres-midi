@@ -218,6 +218,7 @@ private struct ModeSection: View {
     }
 }
 
+@MainActor
 private struct ModeInfo: Identifiable {
     let id: String
     let name: String
