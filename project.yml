@@ -1,0 +1,20 @@
+# Fallback: if PianoVision.xcodeproj ever gives you trouble, regenerate it with
+#   brew install xcodegen && xcodegen
+name: PianoVision
+options:
+  deploymentTarget:
+    visionOS: "2.0"
+targets:
+  PianoVision:
+    type: application
+    platform: visionOS
+    sources:
+      - path: PianoVision
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kevinlinxc.PianoVision
+        INFOPLIST_KEY_CFBundleDisplayName: Piano Vision
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Config/Info.plist
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Automatic

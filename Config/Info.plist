@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Piano Vision connects to your digital piano over Bluetooth MIDI to see the notes you play.</string>
+	<key>NSHandsTrackingUsageDescription</key>
+	<string>Hand tracking is used to find your piano keys when you calibrate.</string>
+	<key>NSWorldSensingUsageDescription</key>
+	<string>World sensing remembers where your piano is so the visuals line up with the keys.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationPreferredDefaultSceneSessionRole</key>
+		<string>UIWindowSceneSessionRoleApplication</string>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<true/>
+		<key>UISceneConfigurations</key>
+		<dict/>
+	</dict>
+</dict>
+</plist>
