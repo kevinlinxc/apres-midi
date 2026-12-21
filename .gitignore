@@ -5,3 +5,5 @@ build/
 .DS_Store
 tools/.venv/
 tools/work/
+tools/out/
+*.ly~
