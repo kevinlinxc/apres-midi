@@ -91,6 +91,8 @@ final class BrushCanvas {
 
     func makeImage() -> CGImage? { context.makeImage() }
 
+    var isIdle: Bool { queue.isEmpty }
+
     private func draw(_ stroke: PlannedStroke) {
         guard let first = stroke.points.first else { return }
         let path = CGMutablePath()
@@ -115,7 +117,7 @@ final class BrushCanvas {
         context.strokePath()
 
         // Bristle streaks along the stroke.
-        guard w > 3 else { return }
+        guard w > 5 else { return }
         let offsets: [(CGFloat, CGFloat)] = [(-0.3, 1.08), (0.05, 0.92), (0.3, 1.1)]
         let dir = stroke.points.count > 1 ? normalize(stroke.points.last! - first + SIMD2(0.0001, 0)) : SIMD2<Float>(1, 0)
         let normal = CGPoint(x: CGFloat(-dir.y), y: CGFloat(dir.x))

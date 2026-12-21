@@ -23,9 +23,9 @@ OUT = ROOT.parent / "PianoVision" / "ApresData" / "Paintings"
 
 PAINTINGS = {
     "impression-sunrise": dict(src="impression-sunrise.jpg", title="Impression, Sunrise", year="1872",
-                               ground=(176, 168, 152), radii=[40, 24, 14, 8, 4], horizontal_bias=0.5),
+                               ground=(176, 168, 152), radii=[26, 15, 9, 5, 3], horizontal_bias=0.5),
     "water-lilies": dict(src="water-lilies.jpg", title="Water Lilies", year="1906",
-                         ground=(205, 205, 200), radii=[40, 24, 14, 8, 4], horizontal_bias=0.35),
+                         ground=(205, 205, 200), radii=[26, 15, 9, 5, 3], horizontal_bias=0.35),
 }
 WORK_W = 900
 PALETTE_SIZE = 9
@@ -60,7 +60,7 @@ def plan(cfg, seed=7):
             pts = [(x0, y0)]
             x, y = float(x0), float(y0)
             dx0, dy0 = 0.0, 0.0
-            max_len = 10 if layer < 3 else 6
+            max_len = 8 if layer < 3 else 5
             for i in range(max_len):
                 xi, yi = int(np.clip(x, 0, WORK_W - 1)), int(np.clip(y, 0, h - 1))
                 if i > 1 and np.linalg.norm(ref[yi, xi] - color) > np.linalg.norm(ref[yi, xi] - canvas[yi, xi]): break
@@ -93,7 +93,7 @@ def draw(canvas, stroke, scale=1.0):
     layer, R, c, alpha, pts = stroke
     over = canvas.copy()
     p = np.array([[x * scale, y * scale] for x, y in pts], np.int32).reshape(-1, 1, 2) if len(pts) > 1 else None
-    width = max(int(R * scale * 1.6), 1)
+    width = max(int(R * scale * 1.25), 1)
     if p is None:
         cv2.circle(over, (int(pts[0][0] * scale), int(pts[0][1] * scale)), width // 2, c.tolist(), -1, cv2.LINE_AA)
     else:
@@ -133,7 +133,7 @@ def build(pid, cfg):
         cell = WORK_W / 64
         members.sort(key=lambda s: (s[0], hilbert(int(min(s[4][0][0] / cell, 63)), int(min(s[4][0][1] / cell, 63)))))
         palette.append(dict(rgb=centers[ci].tolist(), strokes=[
-            [s[0], round(float(s[1]) * 1.6, 1), *[int(v) for v in s[2]], float(s[3]), *[round(float(v), 1) for p in s[4] for v in p]]
+            [s[0], round(float(s[1]) * 1.25, 1), *[int(v) for v in s[2]], float(s[3]), *[round(float(v), 1) for p in s[4] for v in p]]
             for s in members]))
     dest = OUT / pid; dest.mkdir(parents=True, exist_ok=True)
     (dest / "plan.json").write_text(json.dumps(dict(id=pid, title=cfg["title"], year=cfg["year"], size=[WORK_W, h],

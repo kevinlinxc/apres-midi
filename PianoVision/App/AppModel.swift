@@ -101,15 +101,11 @@ final class AppModel {
             demo.stop()
             for note in heldNotes { handle(.noteOff(note: note)) }
         } else if let score = stage.score {
-            let remaining = Set(stage.playedNotes)
+            // Pick up from the chord the score is waiting on.
+            let from = stage.currentStep?.time ?? score.notes.last?.time ?? 0
             let song = score.demoSong()
-            // Skip what's already been played.
-            let skipped = Song(title: song.title,
-                               notes: song.notes.enumerated().filter { !remaining.contains($0.offset) }.map(\.element),
-                               trackCount: 1)
-            let offset = (skipped.notes.first?.start ?? 1) - 1
-            let shifted = Song(title: song.title, notes: skipped.notes.map {
-                SongNote(note: $0.note, velocity: $0.velocity, start: $0.start - offset, duration: $0.duration, track: 0)
+            let shifted = Song(title: song.title, notes: song.notes.filter { $0.start - 1 >= from - 0.001 }.map {
+                SongNote(note: $0.note, velocity: $0.velocity, start: $0.start - from, duration: $0.duration, track: 0)
             }, trackCount: 1)
             demo.play(shifted) { [weak self] event in self?.handle(event) }
         }

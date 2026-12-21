@@ -1,31 +1,45 @@
 import SwiftUI
 
-/// A ribbon of engraved music that scrolls so the notes you need to play next sit near the left
-/// third. Played notes take their paint colour; the notes you're waiting on glow gold.
+/// A ribbon of engraved music on frosted glass. It scrolls so the chord you're on sits just past a
+/// fixed playhead.
 struct SheetMusicView: View {
     let stage: ApresStage
-    static let size = CGSize(width: 1100, height: 280)
+    static let size = CGSize(width: 1100, height: 260)
+    private static let playheadX = size.width * 0.3
 
     var body: some View {
         if let score = stage.score {
-            ribbon(score)
-                .frame(width: Self.size.width, height: Self.size.height)
-                .background(Color(red: 0.98, green: 0.96, blue: 0.9).opacity(0.94), in: .rect(cornerRadius: 28))
-                .clipShape(.rect(cornerRadius: 28))
+            ZStack(alignment: .topLeading) {
+                ribbon(score)
+                playhead
+            }
+            .frame(width: Self.size.width, height: Self.size.height)
+            .mask {
+                LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.05),
+                                       .init(color: .black, location: 0.93), .init(color: .clear, location: 1)],
+                               startPoint: .leading, endPoint: .trailing)
+            }
+            .background(.white.opacity(0.55), in: .rect(cornerRadius: 30))
+            .clipShape(.rect(cornerRadius: 30))
         }
     }
 
+    private var playhead: some View {
+        ZStack {
+            Capsule().fill(Color(red: 0.25, green: 0.5, blue: 1).opacity(0.18)).frame(width: 16)
+            Capsule().fill(Color(red: 0.2, green: 0.45, blue: 0.95).opacity(0.85)).frame(width: 3)
+        }
+        .frame(height: Self.size.height - 36)
+        .offset(x: Self.playheadX - 8, y: 18)
+        .allowsHitTesting(false)
+    }
+
     private func ribbon(_ score: Score) -> some View {
-        let scale = (Self.size.height - 40) / score.heightPx
-        let focusX = focusX(score)
-        let offset = Self.size.width * 0.32 - focusX * scale
-        let visible = (-offset / scale - 200)...((Self.size.width - offset) / scale + 200)
-        let step = stage.currentStep
-        let waiting = Set(step?.noteIndices ?? [])
-        let played = stage.playedNotes
+        let scale = (Self.size.height - 30) / score.heightPx
+        let offset = Self.playheadX + 14 - focusX(score) * scale
+        let visible = (-offset / scale - 300)...((Self.size.width - offset) / scale + 300)
 
         return ZStack(alignment: .topLeading) {
-            // Tiles of the engraving that are on screen.
             ForEach(Array(score.tileWidths.enumerated()), id: \.offset) { index, width in
                 let start = Double(score.tileWidths.prefix(index).reduce(0, +))
                 if start < score.widthPx, visible.overlaps(start...(start + Double(width))) {
@@ -34,34 +48,16 @@ struct SheetMusicView: View {
                         .offset(x: start * scale)
                 }
             }
-            Canvas { context, _ in
-                for (index, note) in score.notes.enumerated() where visible.contains(note.x) {
-                    let centre = CGPoint(x: note.x * scale, y: note.y * scale)
-                    if waiting.contains(index) {
-                        let r = 13.0
-                        context.fill(Path(ellipseIn: CGRect(x: centre.x - r * 1.6, y: centre.y - r * 1.6, width: r * 3.2, height: r * 3.2)),
-                                     with: .color(.yellow.opacity(0.22)))
-                        context.stroke(Path(ellipseIn: CGRect(x: centre.x - r, y: centre.y - r, width: r * 2, height: r * 2)),
-                                       with: .color(Color(red: 0.95, green: 0.68, blue: 0.1)), lineWidth: 3)
-                    } else if played.contains(index), index < stage.noteColours.count {
-                        let r = 8.0
-                        context.fill(Path(ellipseIn: CGRect(x: centre.x - r, y: centre.y - r, width: r * 2, height: r * 2)),
-                                     with: .color(stage.noteColours[index].opacity(0.75)))
-                    }
-                }
-            }
-            .frame(width: score.widthPx * scale, height: score.heightPx * scale)
-            .allowsHitTesting(false)
         }
         .frame(width: score.widthPx * scale, height: score.heightPx * scale, alignment: .topLeading)
         .clipped()
-        .offset(x: offset, y: 20)
+        .offset(x: offset, y: 15)
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
-        .animation(.easeInOut(duration: 0.45), value: stage.stepIndex)
+        .animation(.easeInOut(duration: 0.4), value: stage.stepIndex)
     }
 
     private func focusX(_ score: Score) -> Double {
-        guard let step = stage.currentStep else { return score.notes.last?.x ?? 0 }
+        guard let step = stage.currentStep else { return score.notes.last.map { $0.x + 40 } ?? 0 }
         return step.noteIndices.map { score.notes[$0].x }.min() ?? 0
     }
 }

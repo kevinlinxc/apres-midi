@@ -20,10 +20,8 @@ final class ApresStage {
     private(set) var phase: Phase = .idle
     private(set) var score: Score?
     private(set) var stepIndex = 0
+    /// Notes whose strokes are on the canvas.
     private(set) var notesPlayed = 0
-    private(set) var playedNotes: Set<Int> = []
-    /// Paint colour of each score note, for the sheet music highlights.
-    private(set) var noteColours: [Color] = []
     private(set) var loadError: String?
     var totalNotes: Int { score?.notes.count ?? 0 }
     var currentStep: ScoreStep? {
@@ -35,8 +33,6 @@ final class ApresStage {
 
     /// World space.
     @ObservationIgnored let root = Entity()
-    /// Keyboard space (parented under the calibrated keyboard by AppModel).
-    @ObservationIgnored let keyboardRoot = Entity()
     @ObservationIgnored let canvasRoot = Entity()
     /// Holds the sheet music panel; follows your head.
     @ObservationIgnored let sheetHolder = Entity()
@@ -50,51 +46,65 @@ final class ApresStage {
     @ObservationIgnored private let frame = Entity()
     @ObservationIgnored private var canvas: BrushCanvas?
     @ObservationIgnored private var plan: PaintingPlan?
-    @ObservationIgnored private var planPaintingID: String?
     @ObservationIgnored private var assignments: [StrokeAssignment] = []
-    @ObservationIgnored private var pending: Set<Int> = []
+    @ObservationIgnored private var follower: ScoreFollower?
+    @ObservationIgnored private var painted: Set<Int> = []
     @ObservationIgnored private var canvasSize: SIMD2<Float> = [1.2, 0.9]
     @ObservationIgnored private var canvasPlaced = false
     @ObservationIgnored private var rising: [UInt8: RisingNote] = [:]
     @ObservationIgnored private var fading: [RisingNote] = []
     @ObservationIgnored private var flights: [Flight] = []
+    @ObservationIgnored private var transients: [(entity: Entity, until: TimeInterval)] = []
+    @ObservationIgnored private var finaleStarted = false
     @ObservationIgnored private var revealStart: TimeInterval?
+    @ObservationIgnored private var now: TimeInterval = 0
     @ObservationIgnored private var paletteColours: [UIColor] = []
     @ObservationIgnored private let unitBox = MeshResource.generateBox(size: 1)
-    @ObservationIgnored private let brushMesh = MeshResource.generatePlane(width: 1, height: 1)
+    @ObservationIgnored private let unitPlane = MeshResource.generatePlane(width: 1, height: 1)
     @ObservationIgnored private let brushTexture = ApresStage.makeBrushTexture()
     @ObservationIgnored private var dragStart: (entity: SIMD3<Float>, hand: SIMD3<Float>)?
 
     static let canvasWidth: Float = 1.2
 
+    /// A column of light growing out of a held key.
     private final class RisingNote {
         let note: UInt8
         let scoreIndex: Int?      // nil for a wrong note
-        let entity: Entity
         let colour: UIColor
-        var height: Float = 0.006
-        var lift: Float = 0          // after release (wrong notes drift up and fade)
+        let entity = Entity()     // sits on the key top, unscaled
+        let core: ModelEntity
+        let halo: ModelEntity
+        let plate: ModelEntity
+        var sparks: Entity?
+        var height: Float = 0.008
+        var lift: Float = 0
         var age: Float = 0
-        init(note: UInt8, scoreIndex: Int?, entity: Entity, colour: UIColor) {
-            self.note = note; self.scoreIndex = scoreIndex; self.entity = entity; self.colour = colour
+        init(note: UInt8, scoreIndex: Int?, colour: UIColor, core: ModelEntity, halo: ModelEntity, plate: ModelEntity) {
+            self.note = note; self.scoreIndex = scoreIndex; self.colour = colour
+            self.core = core; self.halo = halo; self.plate = plate
         }
     }
 
     private final class Flight {
         let scoreIndex: Int
+        let paints: Bool
+        let colour: UIColor
         let container: Entity
-        let bar: ModelEntity
+        let pillar: Entity
         let brush: ModelEntity
+        let glow: ModelEntity
+        let trail: Entity
         let from: SIMD3<Float>
-        let barScale: SIMD3<Float>
         let fromRotation: simd_quatf
+        let duration: Float
+        let lift: Float
         var t: Float = 0
         var landed = false
-        let duration: Float
-        init(scoreIndex: Int, container: Entity, bar: ModelEntity, brush: ModelEntity, from: SIMD3<Float>,
-             barScale: SIMD3<Float>, fromRotation: simd_quatf, duration: Float) {
-            self.scoreIndex = scoreIndex; self.container = container; self.bar = bar; self.brush = brush
-            self.from = from; self.barScale = barScale; self.fromRotation = fromRotation; self.duration = duration
+        init(scoreIndex: Int, paints: Bool, colour: UIColor, container: Entity, pillar: Entity, brush: ModelEntity,
+             glow: ModelEntity, trail: Entity, from: SIMD3<Float>, fromRotation: simd_quatf, duration: Float, lift: Float) {
+            self.scoreIndex = scoreIndex; self.paints = paints; self.colour = colour; self.container = container
+            self.pillar = pillar; self.brush = brush; self.glow = glow; self.trail = trail; self.from = from
+            self.fromRotation = fromRotation; self.duration = duration; self.lift = lift
         }
     }
 
@@ -126,8 +136,8 @@ final class ApresStage {
             self.plan = plan
             assignments = StrokePlanner.assign(notes: score.notes, plan: plan)
             paletteColours = plan.palette.map { UIColor(red: CGFloat($0.color.x), green: CGFloat($0.color.y), blue: CGFloat($0.color.z), alpha: 1) }
-            noteColours = assignments.map { Color(uiColor: paletteColours[$0.paletteIndex]) }
             buildCanvas(plan: plan, painting: painting)
+            follower = ScoreFollower(score: score)
         } catch {
             loadError = error.localizedDescription
             phase = .idle
@@ -135,8 +145,8 @@ final class ApresStage {
         }
         stepIndex = 0
         notesPlayed = 0
-        playedNotes = []
-        pending = Set(currentStep?.noteIndices ?? [])
+        painted = []
+        finaleStarted = false
         revealStart = nil
         phase = .playing
     }
@@ -150,7 +160,8 @@ final class ApresStage {
         for note in rising.values { note.entity.removeFromParent() }
         for note in fading { note.entity.removeFromParent() }
         for flight in flights { flight.container.removeFromParent() }
-        rising.removeAll(); fading.removeAll(); flights.removeAll()
+        for item in transients { item.entity.removeFromParent() }
+        rising.removeAll(); fading.removeAll(); flights.removeAll(); transients.removeAll()
     }
 
     // MARK: MIDI
@@ -159,40 +170,55 @@ final class ApresStage {
         guard let keyboardEntity else { return }
         rising[note].map(release)
         var scoreIndex: Int?
-        if phase == .playing, let score, let match = pending.first(where: { score.notes[$0].midi == note }) {
-            scoreIndex = match
-            pending.remove(match)
-            playedNotes.insert(match)
-            notesPlayed += 1
-            if pending.isEmpty { advanceStep() }
+        if phase == .playing, var follower {
+            switch follower.play(note) {
+            case let .matched(index), let .relocated(index): scoreIndex = index
+            case .wrong: break
+            }
+            self.follower = follower
+            stepIndex = follower.stepIndex
         }
-        let colour = scoreIndex.map { paletteColours[assignments[$0].paletteIndex] } ?? UIColor(white: 0.92, alpha: 1)
-        let entity = Entity()
-        let core = ModelEntity(mesh: unitBox, materials: [Self.unlit(colour, opacity: scoreIndex == nil ? 0.45 : 0.95)])
-        entity.addChild(core)
-        if scoreIndex != nil {
-            let halo = ModelEntity(mesh: unitBox, materials: [Self.unlit(colour, opacity: 0.18)])
-            halo.scale = [1.9, 1.0, 1.5]
-            entity.addChild(halo)
-        }
-        keyboardEntity.addChild(entity)
-        let rise = RisingNote(note: note, scoreIndex: scoreIndex, entity: entity, colour: colour)
+        let paint = scoreIndex.map { paletteColours[assignments[$0].paletteIndex] }
+        let colour = paint.map(Effects.glowColour) ?? UIColor(white: 0.85, alpha: 1)
+        let strength = Float(max(velocity, 30)) / 127
+        let correct = scoreIndex != nil
+
+        let core = ModelEntity(mesh: unitBox, materials: [Effects.pillar(Effects.bright(colour, 0.55), opacity: correct ? 0.95 : 0.35)])
+        let halo = ModelEntity(mesh: unitBox, materials: [Effects.pillar(colour, opacity: correct ? 0.22 : 0.08)])
+        let plate = ModelEntity(mesh: unitPlane, materials: [Effects.glow(colour, opacity: correct ? 0.9 : 0.3)])
+        plate.orientation = simd_quatf(angle: -.pi / 2, axis: [1, 0, 0])
+        let rise = RisingNote(note: note, scoreIndex: scoreIndex, colour: paint ?? colour, core: core, halo: halo, plate: plate)
+        rise.entity.addChild(core)
+        rise.entity.addChild(halo)
+        rise.entity.addChild(plate)
+        keyboardEntity.addChild(rise.entity)
         rising[note] = rise
         layout(rise)
+
+        guard correct else { return }
+        let width = geometry.keyWidth(note)
+        let sparks = Entity()
+        sparks.components.set(Effects.keySparks(colour, width: width * 0.7))
+        rise.entity.addChild(sparks)
+        rise.sparks = sparks
+        // A burst off the key as it goes down, bigger when you play harder.
+        let burst = Entity()
+        var emitter = Effects.strikeBurst(colour)
+        emitter.burstCount = Int(30 + 70 * strength)
+        burst.components.set(emitter)
+        burst.position = keyboardEntity.convert(position: geometry.keyTop(note) + [0, 0.004, -geometry.whiteKeyDepth * 0.15], to: nil)
+        root.addChild(burst)
+        burst.components[ParticleEmitterComponent.self]?.burst()
+        transients.append((burst, now + 1.5))
     }
 
     func noteOff(_ note: UInt8) {
         rising[note].map(release)
     }
 
-    private func advanceStep() {
-        guard let score else { return }
-        stepIndex += 1
-        pending = stepIndex < score.steps.count ? Set(score.steps[stepIndex].noteIndices) : []
-    }
-
     private func release(_ note: RisingNote) {
         rising[note.note] = nil
+        note.sparks?.components[ParticleEmitterComponent.self]?.isEmitting = false
         guard let scoreIndex = note.scoreIndex, phase == .playing || phase == .finished else {
             fading.append(note)
             return
@@ -203,23 +229,30 @@ final class ApresStage {
     // MARK: Per frame
 
     func update(deltaTime: Float, time: TimeInterval) {
+        now = time
         let dt = min(deltaTime, 0.05)
         for note in rising.values {
-            note.height = min(note.height + dt * 0.16, 0.3)
+            note.age += dt
+            note.height = min(note.height + dt * 0.22, 0.34)
             layout(note)
         }
         for note in fading {
             note.age += dt
-            note.lift += dt * 0.12
+            note.lift += dt * 0.15
             layout(note)
-            note.entity.components.set(OpacityComponent(opacity: max(0, 1 - note.age / 1.2)))
+            note.entity.components.set(OpacityComponent(opacity: max(0, 1 - note.age / 1.0)))
         }
         fading.removeAll { note in
-            guard note.age > 1.2 else { return false }
+            guard note.age > 1.0 else { return false }
             note.entity.removeFromParent()
             return true
         }
         updateFlights(dt)
+        transients.removeAll { item in
+            guard time > item.until else { return false }
+            item.entity.removeFromParent()
+            return true
+        }
         canvas?.update(deltaTime: Double(dt), time: time)
         updateSheetHolder(dt)
         updateFinish(time)
@@ -227,39 +260,67 @@ final class ApresStage {
 
     private func layout(_ note: RisingNote) {
         let top = geometry.keyTop(note.note)
-        let width = geometry.keyWidth(note.note) * 0.7
-        note.entity.position = [top.x, top.y + note.lift + note.height / 2 + 0.003, top.z - geometry.whiteKeyDepth * 0.15]
-        note.entity.scale = [width, note.height, width * 0.6]
+        let width = geometry.keyWidth(note.note)
+        note.entity.position = [top.x, top.y + 0.002, top.z - geometry.whiteKeyDepth * 0.15]
+        // A gentle shimmer while it's held.
+        let pulse = 1 + 0.08 * sin(note.age * 9 + Float(note.note))
+        let h = note.height
+        note.core.scale = [width * 0.35, h, width * 0.25]
+        note.core.position = [0, note.lift + h / 2, 0]
+        note.halo.scale = [width * 1.1 * pulse, h * 1.08, width * 0.8 * pulse]
+        note.halo.position = [0, note.lift + h * 0.54, 0]
+        note.plate.scale = [width * 2.2 * pulse, width * 2.2 * pulse, 1]
+        note.plate.position = [0, 0.001, 0]
     }
 
     // MARK: Flights
 
     private func launchFlight(from note: RisingNote, scoreIndex: Int) {
-        let worldTransform = note.entity.transformMatrix(relativeTo: nil)
-        let from = SIMD3<Float>(worldTransform.columns.3.x, worldTransform.columns.3.y, worldTransform.columns.3.z)
-        let barScale = note.entity.scale(relativeTo: nil)
+        let worldPosition = note.entity.convert(position: [0, note.height / 2, 0], to: nil)
         let rotation = note.entity.orientation(relativeTo: nil)
+        let coreScale = note.core.scale(relativeTo: nil)
+        let haloScale = note.halo.scale(relativeTo: nil)
         note.entity.removeFromParent()
 
         let container = Entity()
-        container.position = from
+        container.position = worldPosition
         container.orientation = rotation
-        let bar = ModelEntity(mesh: unitBox, materials: [Self.unlit(note.colour, opacity: 0.95)])
-        bar.scale = barScale
-        container.addChild(bar)
+        // The column of light, carried along as it melts away.
+        let pillar = Entity()
+        let core = ModelEntity(mesh: unitBox, materials: note.core.model?.materials ?? [])
+        core.scale = coreScale
+        let halo = ModelEntity(mesh: unitBox, materials: note.halo.model?.materials ?? [])
+        halo.scale = haloScale
+        pillar.addChild(core)
+        pillar.addChild(halo)
+        container.addChild(pillar)
 
         var material = UnlitMaterial()
         material.color = .init(tint: note.colour, texture: brushTexture.map { .init($0) })
         material.blending = .transparent(opacity: .init(floatLiteral: 1))
-        let brush = ModelEntity(mesh: brushMesh, materials: [material])
+        let brush = ModelEntity(mesh: unitPlane, materials: [material])
         brush.scale = [0.001, 0.001, 1]
         brush.components.set(OpacityComponent(opacity: 0))
         container.addChild(brush)
+
+        let light = Effects.glowColour(note.colour)
+        let glow = ModelEntity(mesh: unitPlane, materials: [Effects.glow(light, opacity: 0.55)])
+        glow.position = [0, 0, -0.002]
+        glow.scale = [0.001, 0.001, 1]
+        container.addChild(glow)
+
+        let trail = Entity()
+        trail.components.set(Effects.trail(light))
+        container.addChild(trail)
         root.addChild(container)
 
-        let distance = simd_distance(from, canvasTargetWorld(scoreIndex))
-        flights.append(Flight(scoreIndex: scoreIndex, container: container, bar: bar, brush: brush, from: from,
-                              barScale: barScale, fromRotation: rotation, duration: 0.9 + distance * 0.45))
+        let paints = !painted.contains(scoreIndex)
+        if paints { painted.insert(scoreIndex) }
+        let distance = simd_distance(worldPosition, canvasTargetWorld(scoreIndex))
+        flights.append(Flight(scoreIndex: scoreIndex, paints: paints, colour: note.colour, container: container,
+                              pillar: pillar, brush: brush, glow: glow, trail: trail, from: worldPosition,
+                              fromRotation: rotation, duration: 0.95 + distance * 0.4,
+                              lift: 0.18 + Float.random(in: 0...0.16)))
     }
 
     private func canvasPoint(_ pixel: SIMD2<Float>) -> SIMD3<Float> {
@@ -277,8 +338,8 @@ final class ApresStage {
             let t = min(flight.t, 1)
             let assignment = assignments[flight.scoreIndex]
             let target = canvasTargetWorld(flight.scoreIndex)
-            // Arc up and over toward the canvas.
-            let mid = (flight.from + target) / 2 + SIMD3<Float>(0, 0.22, 0)
+            // Lift off, swoop up and over, and come in to the canvas.
+            let mid = (flight.from + target) / 2 + SIMD3<Float>(0, flight.lift, 0)
             let e = t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2
             let a = flight.from + (mid - flight.from) * e
             let b = mid + (target - mid) * e
@@ -289,33 +350,52 @@ final class ApresStage {
             let canvasRotation = canvasRoot.orientation(relativeTo: nil) * simd_quatf(angle: angle, axis: [0, 0, 1])
             flight.container.orientation = simd_slerp(flight.fromRotation, canvasRotation, min(e * 1.4, 1))
 
-            // The bar of light melts into a brush stroke.
-            let morph = min(t / 0.45, 1)
-            flight.bar.scale = flight.barScale * SIMD3(1 - morph * 0.6, 1 - morph * 0.95, 1 - morph * 0.6)
-            flight.bar.components.set(OpacityComponent(opacity: 1 - morph))
-            let strokeLength = 0.05 + 0.06 * min(Float(assignment.strokes.count) / 40, 1)
-            let grow = smoothstep(0.1, 0.6, t)
-            flight.brush.scale = [strokeLength * grow + 0.001, strokeLength * 0.28 * grow + 0.001, 1]
+            // The column of light melts into a brush stroke.
+            let morph = smoothstep(0, 0.45, t)
+            flight.pillar.scale = SIMD3(1 - morph * 0.5, 1 - morph * 0.93, 1 - morph * 0.5)
+            flight.pillar.components.set(OpacityComponent(opacity: 1 - morph))
+            let strokeLength: Float = 0.045 + 0.04 * min(Float(assignment.strokes.count) / 60, 1)
+            let grow = smoothstep(0.1, 0.55, t)
+            flight.brush.scale = [strokeLength * grow + 0.001, strokeLength * 0.3 * grow + 0.001, 1]
+            flight.glow.scale = SIMD3(repeating: strokeLength * 1.6 * grow + 0.001) * SIMD3(1, 0.6, 1)
             if !flight.landed {
                 flight.brush.components.set(OpacityComponent(opacity: grow))
             }
 
             if flight.t >= 1, !flight.landed {
                 flight.landed = true
-                if let plan {
-                    canvas?.paint(plan.palette[assignment.paletteIndex].strokes[assignment.strokes], over: 0.45)
-                }
+                flight.trail.components[ParticleEmitterComponent.self]?.isEmitting = false
+                land(flight, assignment: assignment)
             }
             if flight.landed {
                 let fade = max(0, 1 - (flight.t - 1) * flight.duration / 0.35)
                 flight.brush.components.set(OpacityComponent(opacity: fade))
+                flight.glow.components.set(OpacityComponent(opacity: fade))
             }
         }
         flights.removeAll { flight in
-            guard flight.landed, (flight.t - 1) * flight.duration > 0.35 else { return false }
+            // Leave a moment for the trail's last sparks to fade.
+            guard flight.landed, (flight.t - 1) * flight.duration > 1.0 else { return false }
             flight.container.removeFromParent()
             return true
         }
+    }
+
+    private func land(_ flight: Flight, assignment: StrokeAssignment) {
+        if flight.paints, let plan {
+            notesPlayed = painted.count
+            canvas?.paint(plan.palette[assignment.paletteIndex].strokes[assignment.strokes], over: 0.5)
+        }
+        let splash = Entity()
+        splash.position = canvasPoint(assignment.target) + [0, 0, 0.01]
+        splash.components.set(Effects.splash(flight.colour))
+        let flash = Entity()
+        flash.components.set(Effects.landingFlash(Effects.glowColour(flight.colour)))
+        splash.addChild(flash)
+        canvasRoot.addChild(splash)
+        splash.components[ParticleEmitterComponent.self]?.burst()
+        flash.components[ParticleEmitterComponent.self]?.burst()
+        transients.append((splash, now + 1.6))
     }
 
     private func smoothstep(_ a: Float, _ b: Float, _ x: Float) -> Float {
@@ -326,10 +406,34 @@ final class ApresStage {
     // MARK: Finish
 
     private func updateFinish(_ time: TimeInterval) {
-        if phase == .playing, let score, stepIndex >= score.steps.count, rising.values.allSatisfy({ $0.scoreIndex == nil }), flights.isEmpty {
-            canvas?.flush()
+        guard phase == .playing || phase == .finished else { return }
+        let noNotesInFlight = rising.values.allSatisfy { $0.scoreIndex == nil } && flights.allSatisfy(\.landed)
+        if phase == .playing, follower?.isAtEnd == true, noNotesInFlight, !finaleStarted {
+            finaleStarted = true
+            // Anything skipped along the way gets painted now, in one last flourish.
+            if let plan {
+                let missing = assignments.indices.filter { !painted.contains($0) }
+                for index in missing {
+                    let a = assignments[index]
+                    canvas?.paint(plan.palette[a.paletteIndex].strokes[a.strokes], over: 2.0)
+                }
+                painted.formUnion(missing)
+                notesPlayed = painted.count
+            }
+        }
+        if finaleStarted, phase == .playing, canvas?.isIdle == true {
             phase = .finished
-            revealStart = time + 0.8
+            revealStart = time + 0.6
+            let sparkles = Entity()
+            sparkles.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+            sparkles.position = [0, 0, 0.02]
+            sparkles.components.set(Effects.finale(width: canvasSize.x, height: canvasSize.y))
+            canvasRoot.addChild(sparkles)
+            sparkles.components[ParticleEmitterComponent.self]?.burst()
+            transients.append((sparkles, time + 7))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {
+                sparkles.components[ParticleEmitterComponent.self]?.isEmitting = false
+            }
         }
         // Once the last stroke is down, the real painting glazes in over the brushwork.
         if let revealStart, time > revealStart {
@@ -352,6 +456,7 @@ final class ApresStage {
         canvasPlane.model = ModelComponent(mesh: .generatePlane(width: canvasSize.x, height: canvasSize.y), materials: [material])
 
         revealPlane.isEnabled = false
+        revealPlane.components.set(OpacityComponent(opacity: 0))
         if let image = painting.finishedImage?.cgImage,
            let texture = try? TextureResource.generate(from: image, options: .init(semantic: .color)) {
             var reveal = UnlitMaterial()
