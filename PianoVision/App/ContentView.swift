@@ -1,21 +1,19 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct ContentView: View {
+/// Piano connection and keyboard placement, opened from the home screen's toolbar.
+struct PianoSetupView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
 
     var body: some View {
-        NavigationStack {
-            Form {
-                immersiveSection
-                ConnectionSection()
-                KeyboardSection()
-                ModeSection()
-            }
-            .navigationTitle("Piano Vision")
+        Form {
+            immersiveSection
+            ConnectionSection()
+            KeyboardSection()
         }
+        .navigationTitle("Piano setup")
     }
 
     private var immersiveSection: some View {

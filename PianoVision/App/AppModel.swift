@@ -14,6 +14,7 @@ final class AppModel {
     let bluetooth = BLEMIDIManager()
     let tracker = KeyboardTracker()
     let demo = DemoPlayer()
+    let stage = ApresStage()
 
     var immersiveState: ImmersiveState = .closed
     var showKeyGuides = true
@@ -35,6 +36,10 @@ final class AppModel {
         sceneRoot.addChild(keyboardEntity)
         sceneRoot.addChild(cursorRoot)
         keyboardEntity.addChild(guides.root)
+        sceneRoot.addChild(stage.root)
+        stage.keyboardEntity = keyboardEntity
+        stage.geometry = tracker.geometry
+        stage.devicePose = { [tracker] in tracker.deviceTransform() }
         context.geometry = tracker.geometry
         guides.rebuild(for: context.geometry)
 
@@ -43,7 +48,6 @@ final class AppModel {
         coreMIDI.start()
         bluetooth.start()
         loadBundledSongs()
-        selectMode(modeID)
     }
 
     // MARK: Modes
@@ -68,15 +72,14 @@ final class AppModel {
             // The same piano can arrive via both CoreMIDI and direct Bluetooth; drop duplicates.
             guard heldNotes.insert(note).inserted else { return }
             tracker.noteOn(note)
-            mode?.noteOn(note, velocity: velocity, at: now)
+            stage.noteOn(note, velocity: velocity)
         case let .noteOff(note):
             guard heldNotes.remove(note) != nil else { return }
-            mode?.noteOff(note, at: now)
+            stage.noteOff(note)
         case let .controlChange(controller, value) where controller == MIDIEvent.sustainController:
             let down = value >= 64
             guard down != sustainDown else { return }
             sustainDown = down
-            mode?.sustainChanged(isDown: down, at: now)
         case .controlChange:
             return
         }
@@ -89,6 +92,26 @@ final class AppModel {
             for note in heldNotes { handle(.noteOff(note: note)) }
         } else if let song = context.selectedSong {
             demo.play(song) { [weak self] event in self?.handle(event) }
+        }
+    }
+
+    /// Plays the selected piece into the app as if from the piano (handy in the Simulator).
+    func togglePlayForMe() {
+        if demo.isPlaying {
+            demo.stop()
+            for note in heldNotes { handle(.noteOff(note: note)) }
+        } else if let score = stage.score {
+            let remaining = Set(stage.playedNotes)
+            let song = score.demoSong()
+            // Skip what's already been played.
+            let skipped = Song(title: song.title,
+                               notes: song.notes.enumerated().filter { !remaining.contains($0.offset) }.map(\.element),
+                               trackCount: 1)
+            let offset = (skipped.notes.first?.start ?? 1) - 1
+            let shifted = Song(title: song.title, notes: skipped.notes.map {
+                SongNote(note: $0.note, velocity: $0.velocity, start: $0.start - offset, duration: $0.duration, track: 0)
+            }, trackCount: 1)
+            demo.play(shifted) { [weak self] event in self?.handle(event) }
         }
     }
 
@@ -116,12 +139,13 @@ final class AppModel {
         let now = CACurrentMediaTime()
         if context.geometry != tracker.geometry {
             context.geometry = tracker.geometry
+            stage.geometry = tracker.geometry
             guides.rebuild(for: tracker.geometry)
         }
         keyboardEntity.transform = Transform(matrix: tracker.keyboardTransform)
         guides.root.isEnabled = showKeyGuides || tracker.isCalibrating || !tracker.isCalibrated
         updateCursors()
-        mode?.update(deltaTime: deltaTime, time: now)
+        stage.update(deltaTime: deltaTime, time: now)
     }
 
     /// Small spheres on fingertips and captured points while calibrating.

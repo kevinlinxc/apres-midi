@@ -132,6 +132,20 @@ final class KeyboardTracker {
 
     // MARK: Calibration API
 
+    /// Moves the uncalibrated keyboard frame (used by the Simulator test launch).
+    func placeUncalibrated(at position: SIMD3<Float>) {
+        guard !isCalibrated else { return }
+        baseTransform.columns.3 = SIMD4(position, 1)
+    }
+
+    /// Where the headset is right now, if world tracking is running.
+    func deviceTransform() -> simd_float4x4? {
+        guard worldTracking.state == .running,
+              let anchor = worldTracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime()),
+              anchor.isTracked else { return nil }
+        return anchor.originFromAnchorTransform
+    }
+
     func beginAutoCalibration() {
         autoCalibrator = AutoCalibrator()
         capturedPoints = []

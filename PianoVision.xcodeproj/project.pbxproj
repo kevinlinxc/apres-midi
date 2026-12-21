@@ -6,245 +6,463 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		052452A43D6886764A6A0B1D /* PaintedSceneMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 846F8DB8616204C50BAFAA25 /* PaintedSceneMode.swift */; };
+		14DC84DD7408C5B855FC4455 /* CanvasPainter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A36D3866943994A99014A754 /* CanvasPainter.swift */; };
+		27385F9ABFC2C0111D1FF23C /* BLEMIDIParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0751F64672823A0CC613A79C /* BLEMIDIParser.swift */; };
+		369DE98C3D01D1F3759499E6 /* CoreMIDIInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3B6163256610A9E2CF12B29 /* CoreMIDIInput.swift */; };
+		37481404F83AFE66693407DA /* ImmersiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71F5814D206A1DF2A0743C04 /* ImmersiveView.swift */; };
+		378CC229CDC0234D636E073C /* ApresHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230B063345DD5B40CD338227 /* ApresHomeView.swift */; };
+		37EEF4A4E2448FC82396A6EB /* AutoCalibrator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8689C8685A1BA4FDC1FAD15D /* AutoCalibrator.swift */; };
+		3990F5CAD76D9889C21885D3 /* KeyGuides.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72B9EB31EBEAFCC0541280D9 /* KeyGuides.swift */; };
+		4015857180B0A39130823C35 /* MIDIFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16B93513E10BCE1D1A511B8A /* MIDIFile.swift */; };
+		46575C4FC90F2063D4CE6E4B /* PianoVisionApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAD512C0D4D82F1BDF448F1 /* PianoVisionApp.swift */; };
+		4723CC8B1C8BB7C31CF97700 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6A1DD836825228F9F4719F7 /* AppModel.swift */; };
+		48A4714CFEF8FCA4408A654E /* ApresStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BE25EDAF5EB4574CA5B27C2 /* ApresStage.swift */; };
+		496B754B958D383DD52611CE /* WaterfallMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = D37285DC768F5712E6AC90AB /* WaterfallMode.swift */; };
+		6BBFEF10336EDA9148FB3CA0 /* StrokePlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5EF86DF33D3F895C3A623B /* StrokePlanner.swift */; };
+		6DE133AA473A41A84FC88EF7 /* BrushCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8E1AE7D93A9DDD098CD3998 /* BrushCanvas.swift */; };
+		701E2C0E32DE8FD3220C22B8 /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6884EE54384C57DC31A95CF2 /* Palette.swift */; };
+		83498B653C33825F172F3DFF /* SheetMusicView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 231ABD2802793FEF402332D0 /* SheetMusicView.swift */; };
+		91B6F8937124D96E53E9EA49 /* KeyboardTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ED4E35B66997989D30A7145 /* KeyboardTracker.swift */; };
+		946352F31E804DF878FFCA1E /* KeyboardGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0095C1EEF9FE1290D4878808 /* KeyboardGeometry.swift */; };
+		95A678931032935FFBE2F796 /* Ode to Joy.mid in Resources */ = {isa = PBXBuildFile; fileRef = F91F1980FFC58A4E7832DBA4 /* Ode to Joy.mid */; };
+		9DCE94CB001B97E5B78A1259 /* Twinkle Twinkle.mid in Resources */ = {isa = PBXBuildFile; fileRef = 720E11A4EE656303CC162723 /* Twinkle Twinkle.mid */; };
+		A5EC695987247FF3F89E274E /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24BFA5BAFF9624C52B2373D2 /* Library.swift */; };
+		AA7B5DA05AA4E9E49FD2B245 /* SongMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98FDBE4A7B937B23BA37F17C /* SongMode.swift */; };
+		ABE096916032BFD0EAD0AFA6 /* ApresData in Resources */ = {isa = PBXBuildFile; fileRef = AC78ECD5F72B3C9AE7ED2555 /* ApresData */; };
+		B0B7EB37D3A96BD47D21D205 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ABFD51BE7904EDA06315D98 /* ContentView.swift */; };
+		C130285BEA5FB6F1DC99AA83 /* TrailsMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AB75EDE60428AF68DCBDEF1 /* TrailsMode.swift */; };
+		CE2125410C94A18E95691CE6 /* VisualMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = D42CFF22E5494552B73BA147 /* VisualMode.swift */; };
+		E08DAB993F6C7628648799A3 /* BLEMIDIManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0D05CB1E5B5EAE9A5AFED17 /* BLEMIDIManager.swift */; };
+		EABB0BF81E4A77F677703568 /* DemoPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1920E11A8688A6096E0BC7C3 /* DemoPlayer.swift */; };
+		F765144E9F30F8FC9A2DFC96 /* Keyboard Sweep.mid in Resources */ = {isa = PBXBuildFile; fileRef = B3CBDA8CD33D5CAE5CAFB562 /* Keyboard Sweep.mid */; };
+		F7F3CC330E0E30B87920A09F /* MIDIEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A2C30D226B4D13C971FE6B3 /* MIDIEvent.swift */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
-		AA0000000000000000000001 /* PianoVision.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PianoVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		AA0000000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		AA0000000000000000000011 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		0095C1EEF9FE1290D4878808 /* KeyboardGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardGeometry.swift; sourceTree = "<group>"; };
+		0751F64672823A0CC613A79C /* BLEMIDIParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEMIDIParser.swift; sourceTree = "<group>"; };
+		0BE25EDAF5EB4574CA5B27C2 /* ApresStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApresStage.swift; sourceTree = "<group>"; };
+		16B93513E10BCE1D1A511B8A /* MIDIFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MIDIFile.swift; sourceTree = "<group>"; };
+		1920E11A8688A6096E0BC7C3 /* DemoPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoPlayer.swift; sourceTree = "<group>"; };
+		1CB86626BDFDC9F4D995FFC0 /* PianoVision.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PianoVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		230B063345DD5B40CD338227 /* ApresHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApresHomeView.swift; sourceTree = "<group>"; };
+		231ABD2802793FEF402332D0 /* SheetMusicView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SheetMusicView.swift; sourceTree = "<group>"; };
+		24BFA5BAFF9624C52B2373D2 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
+		2A2C30D226B4D13C971FE6B3 /* MIDIEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MIDIEvent.swift; sourceTree = "<group>"; };
+		5ABFD51BE7904EDA06315D98 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		6884EE54384C57DC31A95CF2 /* Palette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Palette.swift; sourceTree = "<group>"; };
+		71F5814D206A1DF2A0743C04 /* ImmersiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImmersiveView.swift; sourceTree = "<group>"; };
+		720E11A4EE656303CC162723 /* Twinkle Twinkle.mid */ = {isa = PBXFileReference; lastKnownFileType = audio.midi; path = "Twinkle Twinkle.mid"; sourceTree = "<group>"; };
+		72B9EB31EBEAFCC0541280D9 /* KeyGuides.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyGuides.swift; sourceTree = "<group>"; };
+		846F8DB8616204C50BAFAA25 /* PaintedSceneMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaintedSceneMode.swift; sourceTree = "<group>"; };
+		8689C8685A1BA4FDC1FAD15D /* AutoCalibrator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoCalibrator.swift; sourceTree = "<group>"; };
+		8ED4E35B66997989D30A7145 /* KeyboardTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardTracker.swift; sourceTree = "<group>"; };
+		98FDBE4A7B937B23BA37F17C /* SongMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongMode.swift; sourceTree = "<group>"; };
+		9AB75EDE60428AF68DCBDEF1 /* TrailsMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrailsMode.swift; sourceTree = "<group>"; };
+		A36D3866943994A99014A754 /* CanvasPainter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasPainter.swift; sourceTree = "<group>"; };
+		AC78ECD5F72B3C9AE7ED2555 /* ApresData */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ApresData; path = PianoVision/ApresData; sourceTree = SOURCE_ROOT; };
+		AD5EF86DF33D3F895C3A623B /* StrokePlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrokePlanner.swift; sourceTree = "<group>"; };
+		B3CBDA8CD33D5CAE5CAFB562 /* Keyboard Sweep.mid */ = {isa = PBXFileReference; lastKnownFileType = audio.midi; path = "Keyboard Sweep.mid"; sourceTree = "<group>"; };
+		D37285DC768F5712E6AC90AB /* WaterfallMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaterfallMode.swift; sourceTree = "<group>"; };
+		D42CFF22E5494552B73BA147 /* VisualMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisualMode.swift; sourceTree = "<group>"; };
+		E0D05CB1E5B5EAE9A5AFED17 /* BLEMIDIManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEMIDIManager.swift; sourceTree = "<group>"; };
+		E6A1DD836825228F9F4719F7 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		EFAD512C0D4D82F1BDF448F1 /* PianoVisionApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PianoVisionApp.swift; sourceTree = "<group>"; };
+		F3B6163256610A9E2CF12B29 /* CoreMIDIInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreMIDIInput.swift; sourceTree = "<group>"; };
+		F8E1AE7D93A9DDD098CD3998 /* BrushCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrushCanvas.swift; sourceTree = "<group>"; };
+		F91F1980FFC58A4E7832DBA4 /* Ode to Joy.mid */ = {isa = PBXFileReference; lastKnownFileType = audio.midi; path = "Ode to Joy.mid"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
-/* Begin PBXFileSystemSynchronizedRootGroup section */
-		AA0000000000000000000002 /* PianoVision */ = {isa = PBXFileSystemSynchronizedRootGroup; path = PianoVision; sourceTree = "<group>"; };
-/* End PBXFileSystemSynchronizedRootGroup section */
-
-/* Begin PBXFrameworksBuildPhase section */
-		AA0000000000000000000003 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXFrameworksBuildPhase section */
-
 /* Begin PBXGroup section */
-		AA0000000000000000000004 = {
+		0330FF91EE2A780427CEBBB0 /* Keyboard */ = {
 			isa = PBXGroup;
 			children = (
-				AA0000000000000000000011 /* README.md */,
-				AA0000000000000000000002 /* PianoVision */,
-				AA0000000000000000000012 /* Config */,
-				AA0000000000000000000005 /* Products */,
+				8689C8685A1BA4FDC1FAD15D /* AutoCalibrator.swift */,
+				0095C1EEF9FE1290D4878808 /* KeyboardGeometry.swift */,
+				8ED4E35B66997989D30A7145 /* KeyboardTracker.swift */,
+				72B9EB31EBEAFCC0541280D9 /* KeyGuides.swift */,
+			);
+			path = Keyboard;
+			sourceTree = "<group>";
+		};
+		3CB6E5543057D818E1A59CF3 /* Apres */ = {
+			isa = PBXGroup;
+			children = (
+				230B063345DD5B40CD338227 /* ApresHomeView.swift */,
+				0BE25EDAF5EB4574CA5B27C2 /* ApresStage.swift */,
+				F8E1AE7D93A9DDD098CD3998 /* BrushCanvas.swift */,
+				24BFA5BAFF9624C52B2373D2 /* Library.swift */,
+				231ABD2802793FEF402332D0 /* SheetMusicView.swift */,
+				AD5EF86DF33D3F895C3A623B /* StrokePlanner.swift */,
+			);
+			path = Apres;
+			sourceTree = "<group>";
+		};
+		45A42968150DA58F85332220 /* Modes */ = {
+			isa = PBXGroup;
+			children = (
+				A36D3866943994A99014A754 /* CanvasPainter.swift */,
+				846F8DB8616204C50BAFAA25 /* PaintedSceneMode.swift */,
+				6884EE54384C57DC31A95CF2 /* Palette.swift */,
+				98FDBE4A7B937B23BA37F17C /* SongMode.swift */,
+				9AB75EDE60428AF68DCBDEF1 /* TrailsMode.swift */,
+				D42CFF22E5494552B73BA147 /* VisualMode.swift */,
+				D37285DC768F5712E6AC90AB /* WaterfallMode.swift */,
+			);
+			path = Modes;
+			sourceTree = "<group>";
+		};
+		6BDE480E779FE2C63B0A6BE0 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				E6A1DD836825228F9F4719F7 /* AppModel.swift */,
+				5ABFD51BE7904EDA06315D98 /* ContentView.swift */,
+				71F5814D206A1DF2A0743C04 /* ImmersiveView.swift */,
+				EFAD512C0D4D82F1BDF448F1 /* PianoVisionApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		6EB9A0354D1203D11356A527 = {
+			isa = PBXGroup;
+			children = (
+				AC78ECD5F72B3C9AE7ED2555 /* ApresData */,
+				BD0522AC05E7B401740AD303 /* PianoVision */,
+				CA3A19B9010D3A9B7F1639E7 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		AA0000000000000000000005 /* Products */ = {
+		78FF108CF93CA13E4EC12056 /* MIDI */ = {
 			isa = PBXGroup;
 			children = (
-				AA0000000000000000000001 /* PianoVision.app */,
+				E0D05CB1E5B5EAE9A5AFED17 /* BLEMIDIManager.swift */,
+				0751F64672823A0CC613A79C /* BLEMIDIParser.swift */,
+				F3B6163256610A9E2CF12B29 /* CoreMIDIInput.swift */,
+				1920E11A8688A6096E0BC7C3 /* DemoPlayer.swift */,
+				2A2C30D226B4D13C971FE6B3 /* MIDIEvent.swift */,
+				16B93513E10BCE1D1A511B8A /* MIDIFile.swift */,
+			);
+			path = MIDI;
+			sourceTree = "<group>";
+		};
+		BD0522AC05E7B401740AD303 /* PianoVision */ = {
+			isa = PBXGroup;
+			children = (
+				6BDE480E779FE2C63B0A6BE0 /* App */,
+				3CB6E5543057D818E1A59CF3 /* Apres */,
+				0330FF91EE2A780427CEBBB0 /* Keyboard */,
+				78FF108CF93CA13E4EC12056 /* MIDI */,
+				45A42968150DA58F85332220 /* Modes */,
+				FD46275C6BAA1A864DDC7D14 /* Songs */,
+			);
+			path = PianoVision;
+			sourceTree = "<group>";
+		};
+		CA3A19B9010D3A9B7F1639E7 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				1CB86626BDFDC9F4D995FFC0 /* PianoVision.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		AA0000000000000000000012 /* Config */ = {
+		FD46275C6BAA1A864DDC7D14 /* Songs */ = {
 			isa = PBXGroup;
 			children = (
-				AA0000000000000000000010 /* Info.plist */,
+				B3CBDA8CD33D5CAE5CAFB562 /* Keyboard Sweep.mid */,
+				F91F1980FFC58A4E7832DBA4 /* Ode to Joy.mid */,
+				720E11A4EE656303CC162723 /* Twinkle Twinkle.mid */,
 			);
-			path = Config;
+			path = Songs;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		AA0000000000000000000007 /* PianoVision */ = {
+		2A6927E79B89405B5DDDB0C8 /* PianoVision */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = AA000000000000000000000C /* Build configuration list for PBXNativeTarget "PianoVision" */;
+			buildConfigurationList = 8C34CDA98536DCEBF037AF08 /* Build configuration list for PBXNativeTarget "PianoVision" */;
 			buildPhases = (
-				AA0000000000000000000008 /* Sources */,
-				AA0000000000000000000003 /* Frameworks */,
-				AA0000000000000000000009 /* Resources */,
+				7E33771B3594998D9FA854EB /* Sources */,
+				9D100B47B96F650AA2CF6B5F /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
-			fileSystemSynchronizedGroups = (
-				AA0000000000000000000002 /* PianoVision */,
-			);
 			name = PianoVision;
 			packageProductDependencies = (
 			);
 			productName = PianoVision;
-			productReference = AA0000000000000000000001 /* PianoVision.app */;
+			productReference = 1CB86626BDFDC9F4D995FFC0 /* PianoVision.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		AA000000000000000000000A /* Project object */ = {
+		CD084B999E494CD166749C63 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
-				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 1600;
+				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
-					AA0000000000000000000007 = {
-						CreatedOnToolsVersion = 16.0;
+					2A6927E79B89405B5DDDB0C8 = {
+						ProvisioningStyle = Automatic;
 					};
 				};
 			};
-			buildConfigurationList = AA000000000000000000000B /* Build configuration list for PBXProject "PianoVision" */;
+			buildConfigurationList = AEC46C2A1FB25D007ECE4273 /* Build configuration list for PBXProject "PianoVision" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				en,
 				Base,
+				en,
 			);
-			mainGroup = AA0000000000000000000004;
+			mainGroup = 6EB9A0354D1203D11356A527;
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
-			productRefGroup = AA0000000000000000000005 /* Products */;
+			productRefGroup = CA3A19B9010D3A9B7F1639E7 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				AA0000000000000000000007 /* PianoVision */,
+				2A6927E79B89405B5DDDB0C8 /* PianoVision */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		AA0000000000000000000009 /* Resources */ = {
+		9D100B47B96F650AA2CF6B5F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				ABE096916032BFD0EAD0AFA6 /* ApresData in Resources */,
+				F765144E9F30F8FC9A2DFC96 /* Keyboard Sweep.mid in Resources */,
+				95A678931032935FFBE2F796 /* Ode to Joy.mid in Resources */,
+				9DCE94CB001B97E5B78A1259 /* Twinkle Twinkle.mid in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		AA0000000000000000000008 /* Sources */ = {
+		7E33771B3594998D9FA854EB /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4723CC8B1C8BB7C31CF97700 /* AppModel.swift in Sources */,
+				378CC229CDC0234D636E073C /* ApresHomeView.swift in Sources */,
+				48A4714CFEF8FCA4408A654E /* ApresStage.swift in Sources */,
+				37EEF4A4E2448FC82396A6EB /* AutoCalibrator.swift in Sources */,
+				E08DAB993F6C7628648799A3 /* BLEMIDIManager.swift in Sources */,
+				27385F9ABFC2C0111D1FF23C /* BLEMIDIParser.swift in Sources */,
+				6DE133AA473A41A84FC88EF7 /* BrushCanvas.swift in Sources */,
+				14DC84DD7408C5B855FC4455 /* CanvasPainter.swift in Sources */,
+				B0B7EB37D3A96BD47D21D205 /* ContentView.swift in Sources */,
+				369DE98C3D01D1F3759499E6 /* CoreMIDIInput.swift in Sources */,
+				EABB0BF81E4A77F677703568 /* DemoPlayer.swift in Sources */,
+				37481404F83AFE66693407DA /* ImmersiveView.swift in Sources */,
+				3990F5CAD76D9889C21885D3 /* KeyGuides.swift in Sources */,
+				946352F31E804DF878FFCA1E /* KeyboardGeometry.swift in Sources */,
+				91B6F8937124D96E53E9EA49 /* KeyboardTracker.swift in Sources */,
+				A5EC695987247FF3F89E274E /* Library.swift in Sources */,
+				F7F3CC330E0E30B87920A09F /* MIDIEvent.swift in Sources */,
+				4015857180B0A39130823C35 /* MIDIFile.swift in Sources */,
+				052452A43D6886764A6A0B1D /* PaintedSceneMode.swift in Sources */,
+				701E2C0E32DE8FD3220C22B8 /* Palette.swift in Sources */,
+				46575C4FC90F2063D4CE6E4B /* PianoVisionApp.swift in Sources */,
+				83498B653C33825F172F3DFF /* SheetMusicView.swift in Sources */,
+				AA7B5DA05AA4E9E49FD2B245 /* SongMode.swift in Sources */,
+				6BBFEF10336EDA9148FB3CA0 /* StrokePlanner.swift in Sources */,
+				C130285BEA5FB6F1DC99AA83 /* TrailsMode.swift in Sources */,
+				CE2125410C94A18E95691CE6 /* VisualMode.swift in Sources */,
+				496B754B958D383DD52611CE /* WaterfallMode.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		AA0000000000000000000013 /* Debug */ = {
+		013592CFB1C1EFDDA35062AB /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ALWAYS_SEARCH_USER_PATHS = NO;
-				CLANG_ENABLE_MODULES = YES;
-				CLANG_ENABLE_OBJC_ARC = YES;
-				COPY_PHASE_STRIP = NO;
-				DEBUG_INFORMATION_FORMAT = dwarf;
-				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				ENABLE_TESTABILITY = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GCC_OPTIMIZATION_LEVEL = 0;
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"DEBUG=1",
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Après-midi";
+				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
+					"@executable_path/Frameworks",
 				);
-				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
-				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kevinlinxc.PianoVision;
 				SDKROOT = xros;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				XROS_DEPLOYMENT_TARGET = 2.0;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 7;
 			};
 			name = Debug;
 		};
-		AA0000000000000000000014 /* Release */ = {
+		1608FC0556CC811EA9361016 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Après-midi";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kevinlinxc.PianoVision;
+				SDKROOT = xros;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 7;
+			};
+			name = Release;
+		};
+		C9E79EB2A53974E0A9AE2CED /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = xros;
 				SWIFT_COMPILATION_MODE = wholemodule;
-				VALIDATE_PRODUCT = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
 				XROS_DEPLOYMENT_TARGET = 2.0;
 			};
 			name = Release;
 		};
-		AA0000000000000000000015 /* Debug */ = {
+		DA7C911C0A859FD65141CDCB /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Piano Vision";
-				LD_RUNPATH_SEARCH_PATHS = (
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
 					"$(inherited)",
-					"@executable_path/Frameworks",
+					"DEBUG=1",
 				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.kevinlinxc.PianoVision;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SUPPORTED_PLATFORMS = "xros xrsimulator";
-				SWIFT_EMIT_LOC_STRINGS = YES;
+				SDKROOT = xros;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 7;
+				XROS_DEPLOYMENT_TARGET = 2.0;
 			};
 			name = Debug;
-		};
-		AA0000000000000000000016 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Piano Vision";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.kevinlinxc.PianoVision;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SUPPORTED_PLATFORMS = "xros xrsimulator";
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 7;
-			};
-			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		AA000000000000000000000B /* Build configuration list for PBXProject "PianoVision" */ = {
+		8C34CDA98536DCEBF037AF08 /* Build configuration list for PBXNativeTarget "PianoVision" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				AA0000000000000000000013 /* Debug */,
-				AA0000000000000000000014 /* Release */,
+				013592CFB1C1EFDDA35062AB /* Debug */,
+				1608FC0556CC811EA9361016 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
+			defaultConfigurationName = Debug;
 		};
-		AA000000000000000000000C /* Build configuration list for PBXNativeTarget "PianoVision" */ = {
+		AEC46C2A1FB25D007ECE4273 /* Build configuration list for PBXProject "PianoVision" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				AA0000000000000000000015 /* Debug */,
-				AA0000000000000000000016 /* Release */,
+				DA7C911C0A859FD65141CDCB /* Debug */,
+				C9E79EB2A53974E0A9AE2CED /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
+			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
 	};
-	rootObject = AA000000000000000000000A /* Project object */;
+	rootObject = CD084B999E494CD166749C63 /* Project object */;
 }

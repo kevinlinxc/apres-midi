@@ -7,10 +7,10 @@ struct PianoVisionApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ApresHomeView()
                 .environment(appModel)
         }
-        .defaultSize(width: 720, height: 900)
+        .defaultSize(width: 1180, height: 1000)
 
         ImmersiveSpace(id: AppModel.immersiveSpaceID) {
             ImmersiveView()

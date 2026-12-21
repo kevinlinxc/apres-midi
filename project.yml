@@ -10,10 +10,15 @@ targets:
     platform: visionOS
     sources:
       - path: PianoVision
+        excludes:
+          - "ApresData/**"
+      - path: PianoVision/ApresData
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kevinlinxc.PianoVision
-        INFOPLIST_KEY_CFBundleDisplayName: Piano Vision
+        INFOPLIST_KEY_CFBundleDisplayName: Après-midi
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Config/Info.plist
         SWIFT_VERSION: "5.0"
