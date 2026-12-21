@@ -36,9 +36,11 @@ final class AppModel {
         sceneRoot.addChild(keyboardEntity)
         sceneRoot.addChild(cursorRoot)
         keyboardEntity.addChild(guides.root)
+        keyboardEntity.addChild(stage.dark.piano)
         sceneRoot.addChild(stage.root)
         stage.keyboardEntity = keyboardEntity
         stage.geometry = tracker.geometry
+        stage.dark.rebuild(for: tracker.geometry)
         stage.devicePose = { [tracker] in tracker.deviceTransform() }
         context.geometry = tracker.geometry
         guides.rebuild(for: context.geometry)
@@ -137,9 +139,10 @@ final class AppModel {
             context.geometry = tracker.geometry
             stage.geometry = tracker.geometry
             guides.rebuild(for: tracker.geometry)
+            stage.dark.rebuild(for: tracker.geometry)
         }
         keyboardEntity.transform = Transform(matrix: tracker.keyboardTransform)
-        guides.root.isEnabled = showKeyGuides || tracker.isCalibrating || !tracker.isCalibrated
+        guides.root.isEnabled = (showKeyGuides || tracker.isCalibrating || !tracker.isCalibrated) && !stage.darkRoom
         updateCursors()
         stage.update(deltaTime: deltaTime, time: now)
     }

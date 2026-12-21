@@ -141,6 +141,31 @@ enum Effects {
         return e
     }
 
+    /// Slow motes of light hanging in the dark room.
+    static func motes() -> ParticleEmitterComponent {
+        var e = ParticleEmitterComponent()
+        e.emitterShape = .box
+        e.emitterShapeSize = [5, 2.6, 5]
+        e.birthLocation = .volume
+        e.speed = 0.01
+        e.speedVariation = 0.01
+        e.isEmitting = true
+        e.burstCount = 500
+        e.mainEmitter.birthRate = 45
+        e.mainEmitter.lifeSpan = 12
+        e.mainEmitter.lifeSpanVariation = 4
+        e.mainEmitter.size = 0.0022
+        e.mainEmitter.sizeVariation = 0.0014
+        e.mainEmitter.noiseStrength = 0.02
+        e.mainEmitter.noiseScale = 0.6
+        e.mainEmitter.blendMode = .additive
+        e.mainEmitter.opacityCurve = .gradualFadeInOut
+        e.mainEmitter.color = .evolving(start: .random(a: UIColor(red: 0.6, green: 0.7, blue: 1, alpha: 0.5),
+                                                       b: UIColor(red: 1, green: 0.85, blue: 0.6, alpha: 0.5)),
+                                        end: .single(UIColor(red: 0.5, green: 0.6, blue: 1, alpha: 0.2)))
+        return e
+    }
+
     /// Gold sparkles rising off the whole canvas when the painting is finished.
     static func finale(width: Float, height: Float) -> ParticleEmitterComponent {
         var e = ParticleEmitterComponent()

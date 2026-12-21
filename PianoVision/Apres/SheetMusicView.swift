@@ -10,7 +10,12 @@ struct SheetMusicView: View {
     var body: some View {
         if let score = stage.score {
             ZStack(alignment: .topLeading) {
+                // In the dark room the music is drawn in light on smoked glass.
                 ribbon(score)
+                    .colorInvert()
+                    .opacity(stage.darkRoom ? 0.85 : 0)
+                ribbon(score)
+                    .opacity(stage.darkRoom ? 0 : 1)
                 playhead
             }
             .frame(width: Self.size.width, height: Self.size.height)
@@ -19,7 +24,7 @@ struct SheetMusicView: View {
                                        .init(color: .black, location: 0.93), .init(color: .clear, location: 1)],
                                startPoint: .leading, endPoint: .trailing)
             }
-            .background(.white.opacity(0.55), in: .rect(cornerRadius: 30))
+            .background(stage.darkRoom ? Color.black.opacity(0.35) : Color.white.opacity(0.55), in: .rect(cornerRadius: 30))
             .clipShape(.rect(cornerRadius: 30))
         }
     }

@@ -19,8 +19,12 @@ final class BrushCanvas {
     private var queueRate: Double = 0
     private var queueBudget: Double = 0
 
-    init(plan: PaintingPlan, scale: CGFloat = 1.5) {
+    /// On black, for the dark room: the paint reads as light.
+    let dark: Bool
+
+    init(plan: PaintingPlan, scale: CGFloat = 1.5, dark: Bool = false) {
         self.plan = plan
+        self.dark = dark
         self.scale = scale
         width = Int(CGFloat(plan.size.x) * scale)
         height = Int(CGFloat(plan.size.y) * scale)
@@ -40,10 +44,11 @@ final class BrushCanvas {
 
     func clear() {
         queue.removeAll()
-        let g = plan.ground
+        let g = dark ? SIMD3<Float>(0.015, 0.015, 0.02) : plan.ground
         context.setFillColor(red: CGFloat(g.x), green: CGFloat(g.y), blue: CGFloat(g.z), alpha: 1)
         context.fill(CGRect(x: 0, y: 0, width: CGFloat(plan.size.x), height: CGFloat(plan.size.y)))
         // Faint canvas weave.
+        guard !dark else { dirty = true; return }
         var rng = SystemRandomNumberGenerator()
         for _ in 0..<1400 {
             let y = CGFloat.random(in: 0...CGFloat(plan.size.y), using: &rng)

@@ -6,7 +6,7 @@ struct PianoVisionApp: App {
     @State private var immersionStyle: ImmersionStyle = .mixed
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: "home") {
             ApresHomeView()
                 .environment(appModel)
         }
@@ -18,6 +18,10 @@ struct PianoVisionApp: App {
                 .onAppear { appModel.immersiveState = .open }
                 .onDisappear { appModel.immersiveState = .closed }
         }
-        .immersionStyle(selection: $immersionStyle, in: .mixed)
+        .immersionStyle(selection: $immersionStyle, in: .mixed, .full)
+        .upperLimbVisibility(.visible)
+        .onChange(of: appModel.stage.darkRoom, initial: true) { _, dark in
+            immersionStyle = dark ? .full : .mixed
+        }
     }
 }

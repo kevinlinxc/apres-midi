@@ -62,6 +62,9 @@ final class ApresStage {
     @ObservationIgnored private let unitBox = MeshResource.generateBox(size: 1)
     @ObservationIgnored private let unitPlane = MeshResource.generatePlane(width: 1, height: 1)
     @ObservationIgnored private let brushTexture = ApresStage.makeBrushTexture()
+    /// The black room: the real room is hidden and a lit piano stands in for the real one.
+    var darkRoom = false { didSet { dark.isEnabled = darkRoom } }
+    @ObservationIgnored let dark = DarkRoom()
     @ObservationIgnored private var dragStart: (entity: SIMD3<Float>, hand: SIMD3<Float>)?
 
     static let canvasWidth: Float = 1.2
@@ -119,6 +122,7 @@ final class ApresStage {
         sheetHolder.isEnabled = false
         canvasRoot.components.set(InputTargetComponent())
         canvasRoot.components.set(HoverEffectComponent())
+        root.addChild(dark.ambience)
     }
 
     // MARK: Play
@@ -182,6 +186,7 @@ final class ApresStage {
         let colour = paint.map(Effects.glowColour) ?? UIColor(white: 0.85, alpha: 1)
         let strength = Float(max(velocity, 30)) / 127
         let correct = scoreIndex != nil
+        dark.press(note, colour: correct ? colour : UIColor(white: 0.5, alpha: 1))
 
         let core = ModelEntity(mesh: unitBox, materials: [Effects.pillar(Effects.bright(colour, 0.55), opacity: correct ? 0.95 : 0.35)])
         let halo = ModelEntity(mesh: unitBox, materials: [Effects.pillar(colour, opacity: correct ? 0.22 : 0.08)])
@@ -213,6 +218,7 @@ final class ApresStage {
     }
 
     func noteOff(_ note: UInt8) {
+        dark.release(note)
         rising[note].map(release)
     }
 
@@ -248,6 +254,7 @@ final class ApresStage {
             return true
         }
         updateFlights(dt)
+        dark.update(deltaTime: dt)
         transients.removeAll { item in
             guard time > item.until else { return false }
             item.entity.removeFromParent()
@@ -446,7 +453,7 @@ final class ApresStage {
     // MARK: Canvas
 
     private func buildCanvas(plan: PaintingPlan, painting: ApresPainting) {
-        let canvas = BrushCanvas(plan: plan)
+        let canvas = BrushCanvas(plan: plan, dark: darkRoom)
         self.canvas = canvas
         let height = Self.canvasWidth * plan.size.y / plan.size.x
         canvasSize = [Self.canvasWidth, height]
@@ -468,8 +475,10 @@ final class ApresStage {
 
         // A slim gilded frame.
         frame.children.removeAll()
-        let gold = Self.unlit(UIColor(red: 0.62, green: 0.48, blue: 0.24, alpha: 1), opacity: 1)
-        let bar: Float = 0.035
+        // In the dark room it's a hairline of light instead.
+        let gold = darkRoom ? Self.unlit(UIColor(red: 1, green: 0.86, blue: 0.6, alpha: 1), opacity: 0.55)
+                            : Self.unlit(UIColor(red: 0.62, green: 0.48, blue: 0.24, alpha: 1), opacity: 1)
+        let bar: Float = darkRoom ? 0.003 : 0.035
         for (size, position) in [
             (SIMD3<Float>(canvasSize.x + bar * 2, bar, 0.03), SIMD3<Float>(0, canvasSize.y / 2 + bar / 2, 0)),
             (SIMD3<Float>(canvasSize.x + bar * 2, bar, 0.03), SIMD3<Float>(0, -canvasSize.y / 2 - bar / 2, 0)),
@@ -481,7 +490,7 @@ final class ApresStage {
             frame.addChild(piece)
         }
         let back = ModelEntity(mesh: .generateBox(width: canvasSize.x, height: canvasSize.y, depth: 0.01),
-                               materials: [Self.unlit(UIColor(white: 0.1, alpha: 1), opacity: 1)])
+                               materials: [Self.unlit(UIColor(white: darkRoom ? 0 : 0.1, alpha: 1), opacity: 1)])
         back.position = [0, 0, -0.008]
         frame.addChild(back)
         canvasRoot.components.set(CollisionComponent(shapes: [.generateBox(width: canvasSize.x + 0.07, height: canvasSize.y + 0.07, depth: 0.04)]))

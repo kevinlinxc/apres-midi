@@ -30,6 +30,7 @@
 		946352F31E804DF878FFCA1E /* KeyboardGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0095C1EEF9FE1290D4878808 /* KeyboardGeometry.swift */; };
 		95A678931032935FFBE2F796 /* Ode to Joy.mid in Resources */ = {isa = PBXBuildFile; fileRef = F91F1980FFC58A4E7832DBA4 /* Ode to Joy.mid */; };
 		9DCE94CB001B97E5B78A1259 /* Twinkle Twinkle.mid in Resources */ = {isa = PBXBuildFile; fileRef = 720E11A4EE656303CC162723 /* Twinkle Twinkle.mid */; };
+		A09647AB1B2DE739F9AA02E6 /* DarkRoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = B41D59613C230D668B2B5DF0 /* DarkRoom.swift */; };
 		A5EC695987247FF3F89E274E /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24BFA5BAFF9624C52B2373D2 /* Library.swift */; };
 		AA7B5DA05AA4E9E49FD2B245 /* SongMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98FDBE4A7B937B23BA37F17C /* SongMode.swift */; };
 		ABE096916032BFD0EAD0AFA6 /* ApresData in Resources */ = {isa = PBXBuildFile; fileRef = AC78ECD5F72B3C9AE7ED2555 /* ApresData */; };
@@ -68,6 +69,7 @@
 		AC78ECD5F72B3C9AE7ED2555 /* ApresData */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ApresData; path = PianoVision/ApresData; sourceTree = SOURCE_ROOT; };
 		AD5EF86DF33D3F895C3A623B /* StrokePlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrokePlanner.swift; sourceTree = "<group>"; };
 		B3CBDA8CD33D5CAE5CAFB562 /* Keyboard Sweep.mid */ = {isa = PBXFileReference; lastKnownFileType = audio.midi; path = "Keyboard Sweep.mid"; sourceTree = "<group>"; };
+		B41D59613C230D668B2B5DF0 /* DarkRoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkRoom.swift; sourceTree = "<group>"; };
 		C21E35F65615F678A195BE89 /* ScoreFollower.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreFollower.swift; sourceTree = "<group>"; };
 		D37285DC768F5712E6AC90AB /* WaterfallMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaterfallMode.swift; sourceTree = "<group>"; };
 		D42CFF22E5494552B73BA147 /* VisualMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisualMode.swift; sourceTree = "<group>"; };
@@ -97,6 +99,7 @@
 				230B063345DD5B40CD338227 /* ApresHomeView.swift */,
 				0BE25EDAF5EB4574CA5B27C2 /* ApresStage.swift */,
 				F8E1AE7D93A9DDD098CD3998 /* BrushCanvas.swift */,
+				B41D59613C230D668B2B5DF0 /* DarkRoom.swift */,
 				07CF8468C45870AF8CAF61EC /* Effects.swift */,
 				24BFA5BAFF9624C52B2373D2 /* Library.swift */,
 				C21E35F65615F678A195BE89 /* ScoreFollower.swift */,
@@ -267,6 +270,7 @@
 				14DC84DD7408C5B855FC4455 /* CanvasPainter.swift in Sources */,
 				B0B7EB37D3A96BD47D21D205 /* ContentView.swift in Sources */,
 				369DE98C3D01D1F3759499E6 /* CoreMIDIInput.swift in Sources */,
+				A09647AB1B2DE739F9AA02E6 /* DarkRoom.swift in Sources */,
 				EABB0BF81E4A77F677703568 /* DemoPlayer.swift in Sources */,
 				23768D0DB6D31A7E15303AC4 /* Effects.swift in Sources */,
 				37481404F83AFE66693407DA /* ImmersiveView.swift in Sources */,

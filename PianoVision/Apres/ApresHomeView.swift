@@ -4,6 +4,7 @@ import SwiftUI
 struct ApresHomeView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
+    @Environment(\.dismissWindow) private var dismissWindow
     @State private var showingSetup = false
 
     var body: some View {
@@ -74,8 +75,11 @@ struct ApresHomeView: View {
         VStack(spacing: 18) {
             switch stage.phase {
             case .idle, .finished:
-                Toggle("Show sheet music", isOn: $stage.showSheetMusic)
-                    .toggleStyle(.button)
+                HStack(spacing: 14) {
+                    Toggle("Show sheet music", isOn: $stage.showSheetMusic)
+                    Toggle("Dark room", isOn: $stage.darkRoom)
+                }
+                .toggleStyle(.button)
                 if stage.phase == .finished {
                     Text("Finished: \(stage.painting.title)").font(.headline)
                 }
@@ -98,6 +102,7 @@ struct ApresHomeView: View {
                 .frame(maxWidth: 520)
                 HStack(spacing: 16) {
                     Toggle("Sheet music", isOn: $stage.showSheetMusic).toggleStyle(.button)
+                    Toggle("Dark room", isOn: $stage.darkRoom).toggleStyle(.button)
                     Button(appModel.demo.isPlaying ? "Stop playing for me" : "Play it for me",
                            systemImage: appModel.demo.isPlaying ? "stop.fill" : "wand.and.stars") {
                         appModel.togglePlayForMe()
@@ -121,10 +126,13 @@ struct ApresHomeView: View {
         if let s = ApresSong.all.first(where: { rest.contains($0.id) }) { appModel.stage.song = s }
         if args.contains("-raisekeys") { appModel.tracker.placeUncalibrated(at: [-0.6, 1.2, -0.75]) }
         if args.contains("-nosheet") { appModel.stage.showSheetMusic = false }
+        if args.contains("-dark") { appModel.stage.darkRoom = true }
         try? await Task.sleep(for: .seconds(1))
         await play()
         try? await Task.sleep(for: .seconds(1))
         appModel.togglePlayForMe()
+        // For screenshots of the scene alone.
+        if args.contains("-hidewindow") { dismissWindow(id: "home") }
     }
 
     private func play() async {
