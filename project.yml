@@ -23,3 +23,8 @@ targets:
         INFOPLIST_FILE: Config/Info.plist
         SWIFT_VERSION: "5.0"
         CODE_SIGN_STYLE: Automatic
+      configs:
+        # Optimise even when run from Xcode: the brush and ribbon maths is far too slow at -Onone.
+        Debug:
+          SWIFT_OPTIMIZATION_LEVEL: "-O"
+          GCC_OPTIMIZATION_LEVEL: "s"

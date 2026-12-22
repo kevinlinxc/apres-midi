@@ -219,7 +219,7 @@ final class ApresStage {
 
     func update(deltaTime: Float, time: TimeInterval) {
         now = time
-        let dt = min(deltaTime, 0.05)
+        let dt = min(deltaTime, 0.1)
         for note in rising.values {
             note.age += dt
             note.height = min(note.height + dt * 0.22, 0.34)

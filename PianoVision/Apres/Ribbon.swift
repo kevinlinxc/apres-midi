@@ -52,6 +52,7 @@ final class RibbonMesh {
     let entity: ModelEntity
     private let mesh: LowLevelMesh
     private let count: Int
+    private var partsSet = false
 
     private struct Vertex { var x, y, z, u, v: Float }
 
@@ -97,8 +98,13 @@ final class RibbonMesh {
                 lo = simd_min(lo, simd_min(l, r)); hi = simd_max(hi, simd_max(l, r))
             }
         }
-        mesh.parts.replaceAll([LowLevelMesh.Part(indexCount: (count - 1) * 12, topology: .triangle,
-                                                 bounds: BoundingBox(min: lo - 0.01, max: hi + 0.01))])
+        // Setting the parts is costly: do it once, with bounds roomy enough for any flight.
+        if !partsSet {
+            mesh.parts.replaceAll([LowLevelMesh.Part(indexCount: (count - 1) * 12, topology: .triangle,
+                                                     bounds: BoundingBox(min: [-20, -20, -20], max: [20, 20, 20]))])
+            partsSet = true
+        }
+        _ = (lo, hi)
     }
 
     // MARK: Textures
@@ -187,9 +193,10 @@ final class RibbonFlight {
     private var ghost: RibbonMesh?
     private var paintMaterial = UnlitMaterial()
     private var tintDone = false
+    private var lastTint: Float = -1
     /// The paintbrush or drop at the head, if this body has one.
     private let tool = Entity()
-    private let segments = 64
+    private let segments = 48
     private var length: Float          // seconds of path the ribbon covers
     private let climb: Float           // speed out of the pillar, m/s
     private let airTime: Float
@@ -290,6 +297,7 @@ final class RibbonFlight {
             }
         }
         skimPath = path
+        refreshCanvasPose()
         // Arc length along the stops, so the skim moves at an even pace.
         var total: Float = 0
         stopLengths = [0]
@@ -301,17 +309,27 @@ final class RibbonFlight {
 
     // MARK: Path
 
-    private var normal: SIMD3<Float> {
-        guard let canvas else { return [0, 0, 1] }
-        return simd_normalize(canvas.convert(direction: [0, 0, 1], to: nil))
+    /// The canvas's pose and the skim path in world space, worked out once per frame rather
+    /// than asking RealityKit to convert every sample.
+    private var canvasMatrix = matrix_identity_float4x4
+    private var normal: SIMD3<Float> = [0, 0, 1]
+    private var worldSkim: [SIMD3<Float>] = []
+
+    private func refreshCanvasPose() {
+        guard let canvas else { return }
+        canvasMatrix = canvas.transformMatrix(relativeTo: nil)
+        let z = canvasMatrix.columns.2
+        normal = simd_normalize(SIMD3(z.x, z.y, z.z))
+        worldSkim = skimPath.map(world)
     }
 
     private func world(_ local: SIMD3<Float>) -> SIMD3<Float> {
-        canvas?.convert(position: local, to: nil) ?? local
+        let p = canvasMatrix * SIMD4(local, 1)
+        return SIMD3(p.x, p.y, p.z)
     }
 
     private func stopPoint(_ i: Int) -> SIMD3<Float> {
-        world(skimPath.isEmpty ? .zero : skimPath[min(max(i, 0), skimPath.count - 1)])
+        worldSkim.isEmpty ? world(.zero) : worldSkim[min(max(i, 0), worldSkim.count - 1)]
     }
 
     /// Where the head of the ribbon is `t` seconds after the key was let go.
@@ -465,12 +483,16 @@ final class RibbonFlight {
 
     func update(deltaTime dt: Float) {
         s += dt
+        refreshCanvasPose()
         let totalTime = airTime + skimTime + exitTime + length
         let (centres, sides, widths, times) = sample(count: segments, span: length)
         updateTint()
         // The glow belongs to the flight; it's gone by the time the ribbon touches the canvas.
-        let hazeWidths = zip(widths, times).map { w, t in
-            w * (setup.style == .comet ? 4.5 : 2.6) * (1 - smooth(airTime - 0.45, airTime - 0.1, t))
+        if setup.body == .ribbon, let haze {
+            let hazeWidths = zip(widths, times).map { w, t in
+                w * (setup.style == .comet ? 4.5 : 2.6) * (1 - smooth(airTime - 0.45, airTime - 0.1, t))
+            }
+            haze.update(centres: centres.map { $0 - normal * 0.001 }, sides: sides, widths: hazeWidths)
         }
         if let ghost {
             // The long exposure: a fainter, thinner copy that remembers four times as much of the path.
@@ -481,7 +503,6 @@ final class RibbonFlight {
         }
         _ = totalTime
         core?.update(centres: centres, sides: sides, widths: widths)
-        haze?.update(centres: centres.map { $0 - normal * 0.001 }, sides: sides, widths: hazeWidths)
 
         let tip = centres[segments - 1]
         head.position = tip
@@ -572,6 +593,9 @@ final class RibbonFlight {
     private func updateTint() {
         guard !tintDone, let core else { return }
         let x = min(max(s / (airTime * 0.85), 0), 1)
+        // A new material each frame is wasteful; 20 steps a second is plenty for a slow ease.
+        guard s - lastTint > 0.05 || x >= 1 else { return }
+        lastTint = s
         let k = 1 - pow(1 - x, 3)
         let end = setup.body == .ribbon || setup.body == .thread ? setup.colour : setup.paint
         let start = Effects.bright(setup.glow, 0.55)
@@ -591,13 +615,19 @@ final class RibbonFlight {
         var sides = centres
         var widths = [Float](repeating: 0, count: count)
         var times = widths
+        // One path position per sample plus one either side; tangents come from the neighbours.
+        let step = span / Float(count - 1)
+        var points = [SIMD3<Float>](repeating: .zero, count: count + 2)
+        for j in 0..<(count + 2) {
+            let q = Float(j - 1) / Float(count - 1)
+            points[j] = position(max(s - span * (1 - q), -length - step))
+        }
         for i in 0..<count {
             let q = Float(i) / Float(count - 1)
             let t = max(s - span * (1 - q), -length)
-            let eps: Float = 0.008
-            var tangent = position(t + eps) - position(t - eps)
+            var tangent = points[i + 2] - points[i]
             tangent = simd_length(tangent) > 1e-6 ? simd_normalize(tangent) : [0, 1, 0]
-            centres[i] = position(t)
+            centres[i] = points[i + 1]
             times[i] = t
             sides[i] = side(t, tangent: tangent)
             widths[i] = width(t, along: q, tangent: tangent)
