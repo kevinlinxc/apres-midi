@@ -199,6 +199,11 @@ final class RibbonFlight {
     private let segments = 48
     private var length: Float          // seconds of path the ribbon covers
     private let climb: Float           // speed out of the pillar, m/s
+    static let climbSpeed: Float = 0.55
+    /// Seconds the bar takes to feed fully into the thread.
+    let feedTime: Float
+    /// Seconds of path the thread covers: at least the bar's whole length.
+    private var trail: Float = 0
     private let airTime: Float
     private let skimTime: Float
     private let exitTime: Float = 0.55
@@ -232,7 +237,11 @@ final class RibbonFlight {
         case .liquid: length = 0.2
         case .thread: length *= 1.7
         }
-        climb = height / length
+        // The bar feeds into the thread from its top at a steady pace, so a long bar makes a
+        // long thread and is drawn off gradually rather than all at once.
+        climb = Self.climbSpeed
+        feedTime = height / climb
+        trail = max(length, feedTime)
         let target = canvas.convert(position: setup.stops.first?.point ?? .zero, to: nil)
         airTime = 1.05 + simd_distance(setup.pillarTop, target) * 0.42 + (setup.style == .ribbon ? 0.3 : 0)
         // Long enough to see the brush actually working the paint on.
@@ -450,8 +459,13 @@ final class RibbonFlight {
     }
 
     private func width(_ t: Float, along q: Float, tangent: SIMD3<Float>) -> Float {
-        let body = smooth(0, 0.3, q) * (1 - 0.55 * smooth(0.86, 1, q))
-        if t <= 0 { return setup.keyWidth * 0.9 }
+        // While the bar is still feeding it, the tail is joined to the bar at the bar's width;
+        // once it lets go the tail tapers off.
+        let letGo = smooth(0, 0.3, s - feedTime)
+        let tail = 1 - letGo + letGo * smooth(0, 0.3, q)
+        let body = tail * (1 - 0.55 * smooth(0.86, 1, q))
+        let barWidth = setup.keyWidth * 0.35
+        if t <= 0 { return barWidth }
         let u = min(t / airTime, 1)
         var w: Float
         switch setup.style {
@@ -468,8 +482,8 @@ final class RibbonFlight {
         case .thread: w = 0.009 + 0.003 * sin(t * 7)
         case .liquid: w = 0.02 * pow(q, 1.4)
         }
-        let start = smooth(0, 0.25, t)
-        w = setup.keyWidth * 0.9 * (1 - start) + w * start
+        let start = smooth(0, 0.35, t)
+        w = barWidth * (1 - start) + w * start
         let onCanvas = smooth(airTime - 0.3, airTime, t)
         w = w * (1 - onCanvas) + min(setup.strokeWidth, setup.body == .ribbon ? 1 : 0.008) * onCanvas
         // Once it's on the canvas it becomes the paint: only the bit at the head is still "brush".
@@ -484,8 +498,8 @@ final class RibbonFlight {
     func update(deltaTime dt: Float) {
         s += dt
         refreshCanvasPose()
-        let totalTime = airTime + skimTime + exitTime + length
-        let (centres, sides, widths, times) = sample(count: segments, span: length)
+        let totalTime = airTime + skimTime + exitTime + trail
+        let (centres, sides, widths, times) = sample(count: segments, span: trail)
         updateTint()
         // The glow belongs to the flight; it's gone by the time the ribbon touches the canvas.
         if setup.body == .ribbon, let haze {
@@ -620,11 +634,11 @@ final class RibbonFlight {
         var points = [SIMD3<Float>](repeating: .zero, count: count + 2)
         for j in 0..<(count + 2) {
             let q = Float(j - 1) / Float(count - 1)
-            points[j] = position(max(s - span * (1 - q), -length - step))
+            points[j] = position(max(s - span * (1 - q), -step))
         }
         for i in 0..<count {
             let q = Float(i) / Float(count - 1)
-            let t = max(s - span * (1 - q), -length)
+            let t = max(s - span * (1 - q), 0)
             var tangent = points[i + 2] - points[i]
             tangent = simd_length(tangent) > 1e-6 ? simd_normalize(tangent) : [0, 1, 0]
             centres[i] = points[i + 1]

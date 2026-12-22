@@ -53,6 +53,7 @@ final class ApresStage {
     @ObservationIgnored private var canvasPlaced = false
     @ObservationIgnored private var rising: [UInt8: RisingNote] = [:]
     @ObservationIgnored private var fading: [RisingNote] = []
+    @ObservationIgnored private var feeding: [RisingNote] = []
     @ObservationIgnored private var flights: [RibbonFlight] = []
     /// What the note looks like in flight.
     var brushBody: BrushBody = BrushBody(rawValue: UserDefaults.standard.string(forKey: "BrushBody") ?? "") ?? .thread {
@@ -152,6 +153,8 @@ final class ApresStage {
     private func clearNotes() {
         for note in rising.values { note.entity.removeFromParent() }
         for note in fading { note.entity.removeFromParent() }
+        for note in feeding { note.entity.removeFromParent() }
+        feeding.removeAll()
         for flight in flights { flight.entity.removeFromParent() }
         for item in transients { item.entity.removeFromParent() }
         rising.removeAll(); fading.removeAll(); flights.removeAll(); transients.removeAll()
@@ -222,7 +225,8 @@ final class ApresStage {
         let dt = min(deltaTime, 0.1)
         for note in rising.values {
             note.age += dt
-            note.height = min(note.height + dt * 0.22, 0.34)
+            // No ceiling: the bar keeps growing for as long as the key is held.
+            note.height += dt * 0.22
             layout(note)
         }
         for note in fading {
@@ -233,6 +237,21 @@ final class ApresStage {
         }
         fading.removeAll { note in
             guard note.age > 1.0 else { return false }
+            note.entity.removeFromParent()
+            return true
+        }
+        // Released bars feed into their threads from the top: the bottom lifts off the key and
+        // rises at the thread's pace until the whole bar has been drawn up.
+        for note in feeding {
+            note.age += dt
+            let eaten = min(dt * RibbonFlight.climbSpeed, note.height)
+            note.lift += eaten
+            note.height -= eaten
+            layout(note)
+            note.plate.components.set(OpacityComponent(opacity: max(0, 1 - note.lift / 0.06)))
+        }
+        feeding.removeAll { note in
+            guard note.height <= 0.001 else { return false }
             note.entity.removeFromParent()
             return true
         }
@@ -271,7 +290,7 @@ final class ApresStage {
         let top = note.entity.convert(position: [0, note.lift + note.height, 0], to: nil)
         let right = simd_normalize(keyboardEntity.convert(direction: [1, 0, 0], to: nil))
         let width = geometry.keyWidth(note.note)
-        note.entity.removeFromParent()
+        feeding.append(note)
 
         let assignment = assignments[scoreIndex]
         let paints = !painted.contains(scoreIndex)
