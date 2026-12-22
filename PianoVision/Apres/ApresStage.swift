@@ -55,15 +55,15 @@ final class ApresStage {
     @ObservationIgnored private var fading: [RisingNote] = []
     @ObservationIgnored private var flights: [RibbonFlight] = []
     /// What the note looks like in flight.
-    var brushBody: BrushBody = BrushBody(rawValue: UserDefaults.standard.string(forKey: "BrushBody") ?? "") ?? .ribbon {
+    var brushBody: BrushBody = BrushBody(rawValue: UserDefaults.standard.string(forKey: "BrushBody") ?? "") ?? .thread {
         didSet { UserDefaults.standard.set(brushBody.rawValue, forKey: "BrushBody") }
     }
     /// What notes leave in the air.
-    var accent: Accent = Accent(rawValue: UserDefaults.standard.string(forKey: "Accent") ?? "") ?? .ghost {
+    var accent: Accent = Accent(rawValue: UserDefaults.standard.string(forKey: "Accent") ?? "") ?? .droplets {
         didSet { UserDefaults.standard.set(accent.rawValue, forKey: "Accent") }
     }
     /// How notes travel to the canvas.
-    var flightStyle: FlightStyle = FlightStyle(rawValue: UserDefaults.standard.string(forKey: "FlightStyle") ?? "") ?? .ribbon {
+    var flightStyle: FlightStyle = FlightStyle(rawValue: UserDefaults.standard.string(forKey: "FlightStyle") ?? "") ?? .calligraphy {
         didSet { UserDefaults.standard.set(flightStyle.rawValue, forKey: "FlightStyle") }
     }
     @ObservationIgnored private var transients: [(entity: Entity, until: TimeInterval)] = []

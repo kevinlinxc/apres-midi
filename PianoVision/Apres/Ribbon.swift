@@ -230,7 +230,7 @@ final class RibbonFlight {
         skimTime = min(max(0.7 + Float(setup.stops.count) * 0.05, 1.0), 1.8)
 
         var paint = UnlitMaterial()
-        paint.color = .init(tint: setup.body == .ribbon ? setup.colour : setup.paint,
+        paint.color = .init(tint: setup.body == .ribbon || setup.body == .thread ? setup.colour : setup.paint,
                              texture: RibbonMesh.paintTexture.map { .init($0) })
         paint.blending = .transparent(opacity: .init(floatLiteral: 1))
         paint.writesDepth = false
@@ -444,7 +444,7 @@ final class RibbonFlight {
         switch setup.body {
         case .ribbon: break
         case .paintbrush: w = 0.0035
-        case .thread: w = 0.003 + 0.0015 * sin(t * 11)
+        case .thread: w = 0.009 + 0.003 * sin(t * 7)
         case .liquid: w = 0.02 * pow(q, 1.4)
         }
         let start = smooth(0, 0.25, t)
