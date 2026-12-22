@@ -279,7 +279,7 @@ final class ApresStage {
         let meanWidth = strokes.isEmpty ? 6 : strokes.map(\.width).reduce(0, +) / Float(strokes.count)
         let strokeWidth = min(max(meanWidth / plan.size.x * canvasSize.x * 1.6, 0.006), 0.03)
 
-        let setup = RibbonFlight.Setup(style: flightStyle, colour: Effects.bright(note.colour, darkRoom ? 0.35 : 0.1), glow: Effects.glowColour(note.colour),
+        let setup = RibbonFlight.Setup(style: flightStyle, colour: Effects.bright(note.colour, darkRoom ? 0.18 : 0.05), glow: Effects.glowColour(note.colour),
                                        pillarBase: base, pillarTop: top, keyRight: right, keyWidth: width,
                                        stops: stops, strokeWidth: strokeWidth)
         let flight = RibbonFlight(scoreIndex: scoreIndex, paints: paints, setup: setup, canvas: canvasRoot,

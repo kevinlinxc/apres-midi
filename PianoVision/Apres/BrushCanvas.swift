@@ -98,43 +98,116 @@ final class BrushCanvas {
 
     var isIdle: Bool { queue.isEmpty }
 
+    /// A real loaded brush rather than a felt-tip: a soft body of paint, then a fan of bristles
+    /// that each carry their own shade and run dry at their own point. The brush lands narrow,
+    /// spreads under pressure and lifts off in a dry, broken tail.
     private func draw(_ stroke: PlannedStroke) {
-        guard let first = stroke.points.first else { return }
-        let path = CGMutablePath()
-        path.move(to: CGPoint(x: CGFloat(first.x), y: CGFloat(first.y)))
-        if stroke.points.count == 1 {
-            path.addLine(to: CGPoint(x: CGFloat(first.x) + 0.5, y: CGFloat(first.y)))
-        } else {
-            // Smooth the polyline through midpoints.
-            for i in 1..<stroke.points.count {
-                let p = stroke.points[i - 1], q = stroke.points[i]
-                let mid = (p + q) / 2
-                path.addQuadCurve(to: CGPoint(x: CGFloat(mid.x), y: CGFloat(mid.y)), control: CGPoint(x: CGFloat(p.x), y: CGFloat(p.y)))
-            }
-            let last = stroke.points.last!
-            path.addLine(to: CGPoint(x: CGFloat(last.x), y: CGFloat(last.y)))
-        }
+        let spine = Self.spine(stroke.points)
+        guard spine.count >= 2 else { return }
         let c = stroke.color
-        let w = CGFloat(stroke.width)
-        context.addPath(path)
-        context.setLineWidth(w)
-        context.setStrokeColor(red: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: CGFloat(stroke.alpha))
-        context.strokePath()
+        let w = Float(stroke.width)
+        var rng = SplitMix(seed: UInt64(bitPattern: Int64((c.x * 9_973 + c.y * 7_919 + Float(spine[0].x) * 31 + Float(spine[0].y)) * 1_000)))
 
-        // Bristle streaks along the stroke.
-        guard w > 5 else { return }
-        let offsets: [(CGFloat, CGFloat)] = [(-0.3, 1.08), (0.05, 0.92), (0.3, 1.1)]
-        let dir = stroke.points.count > 1 ? normalize(stroke.points.last! - first + SIMD2(0.0001, 0)) : SIMD2<Float>(1, 0)
-        let normal = CGPoint(x: CGFloat(-dir.y), y: CGFloat(dir.x))
-        for (offset, shade) in offsets {
-            context.saveGState()
-            context.translateBy(x: normal.x * offset * w, y: normal.y * offset * w)
-            context.addPath(path)
-            context.setLineWidth(max(w * 0.12, 0.8))
-            context.setStrokeColor(red: min(CGFloat(c.x) * shade, 1), green: min(CGFloat(c.y) * shade, 1),
-                                   blue: min(CGFloat(c.z) * shade, 1), alpha: 0.35)
-            context.strokePath()
-            context.restoreGState()
+        // Normals along the spine.
+        var normals = [SIMD2<Float>](repeating: [0, 1], count: spine.count)
+        for i in spine.indices {
+            let a = spine[max(i - 1, 0)], b = spine[min(i + 1, spine.count - 1)]
+            let d = b - a
+            let len = simd_length(d)
+            if len > 1e-4 { normals[i] = SIMD2(-d.y, d.x) / len }
         }
+        func pressure(_ t: Float) -> Float {
+            let land = smooth(0, 0.18, t), lift = 1 - 0.55 * smooth(0.65, 1, t)
+            return 0.35 + 0.65 * land * lift
+        }
+        let n = spine.count
+
+        // Body: the stroke's shape filled thinly, so the bristles sit on paint rather than on air.
+        let body = CGMutablePath()
+        for i in 0..<n {
+            let t = Float(i) / Float(n - 1)
+            let p = spine[i] + normals[i] * (w * 0.42 * pressure(t))
+            i == 0 ? body.move(to: cg(p)) : body.addLine(to: cg(p))
+        }
+        for i in stride(from: n - 1, through: 0, by: -1) {
+            let t = Float(i) / Float(n - 1)
+            body.addLine(to: cg(spine[i] - normals[i] * (w * 0.42 * pressure(t))))
+        }
+        body.closeSubpath()
+        context.addPath(body)
+        context.setFillColor(red: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: CGFloat(stroke.alpha) * 0.42)
+        context.fillPath()
+
+        // Bristles.
+        let count = min(max(Int(w * 1.1), 5), 22)
+        context.setLineCap(.butt)
+        for k in 0..<count {
+            let across = (Float(k) + Float.random(in: 0.2...0.8, using: &rng)) / Float(count) - 0.5
+            // Each bristle runs out of paint somewhere in the last stretch; the edges go first.
+            let load = Float.random(in: 0.72...1.0, using: &rng) - abs(across) * 0.35
+            let start = Float.random(in: 0...0.08, using: &rng)
+            let shade = Float.random(in: 0.82...1.16, using: &rng)
+            let warm = Float.random(in: -0.025...0.025, using: &rng)
+            let path = CGMutablePath()
+            var started = false
+            for i in 0..<n {
+                let t = Float(i) / Float(n - 1)
+                if t < start { continue }
+                if t > load { break }
+                let wobble = sin(t * 9 + Float(k)) * 0.04
+                let p = spine[i] + normals[i] * (w * (across + wobble) * pressure(t))
+                if started { path.addLine(to: cg(p)) } else { path.move(to: cg(p)); started = true }
+            }
+            guard started else { continue }
+            context.addPath(path)
+            context.setLineWidth(CGFloat(max(w / Float(count) * Float.random(in: 1.1...2.0, using: &rng), 0.7)))
+            context.setStrokeColor(red: CGFloat(min(c.x * shade + warm, 1)), green: CGFloat(min(c.y * shade, 1)),
+                                   blue: CGFloat(min(c.z * shade - warm, 1)),
+                                   alpha: CGFloat(stroke.alpha * Float.random(in: 0.55...0.9, using: &rng)))
+            context.strokePath()
+        }
+        context.setLineCap(.round)
+    }
+
+    /// A smooth line through the stroke's control points, about one sample per pixel.
+    private static func spine(_ points: [SIMD2<Float>]) -> [SIMD2<Float>] {
+        guard let first = points.first else { return [] }
+        if points.count == 1 { return [first - [1.5, 0], first + [1.5, 0]] }
+        var out: [SIMD2<Float>] = []
+        for i in 0..<(points.count - 1) {
+            let p0 = points[max(i - 1, 0)], p1 = points[i], p2 = points[i + 1], p3 = points[min(i + 2, points.count - 1)]
+            let steps = max(Int(simd_distance(p1, p2) / 1.5), 2)
+            for j in 0..<steps {
+                let t = Float(j) / Float(steps)
+                let t2 = t * t, t3 = t2 * t
+                var v = 2 * p1
+                v += (p2 - p0) * t
+                v += (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2
+                v += (3 * p1 - p0 - 3 * p2 + p3) * t3
+                out.append(v * 0.5)
+            }
+        }
+        out.append(points.last!)
+        return out
+    }
+
+    private func cg(_ p: SIMD2<Float>) -> CGPoint { CGPoint(x: CGFloat(p.x), y: CGFloat(p.y)) }
+
+    private func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float {
+        let t = min(max((x - a) / (b - a), 0), 1)
+        return t * t * (3 - 2 * t)
+    }
+}
+
+/// Small, fast, seedable: each stroke gets the same bristles every time it's drawn.
+private struct SplitMix: RandomNumberGenerator {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
     }
 }

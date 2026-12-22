@@ -106,7 +106,13 @@ final class RibbonMesh {
         let w = 256, h = 64
         var rows = [Float](repeating: 1, count: h)
         var rng = SystemRandomNumberGenerator()
-        for j in 0..<h { rows[j] = Float.random(in: 0.62...1, using: &rng) }
+        for j in 0..<h { rows[j] = Float.random(in: 0.7...1, using: &rng) }
+        // Soften the streaks so they read as silk, not stripes.
+        for _ in 0..<3 {
+            var next = rows
+            for j in 1..<(h - 1) { next[j] = (rows[j - 1] + rows[j] * 2 + rows[j + 1]) / 4 }
+            rows = next
+        }
         var pixels = [UInt8](repeating: 0, count: w * h * 4)
         for j in 0..<h {
             for i in 0..<w {
@@ -190,10 +196,12 @@ final class RibbonFlight {
         var paint = UnlitMaterial()
         paint.color = .init(tint: setup.colour, texture: RibbonMesh.paintTexture.map { .init($0) })
         paint.blending = .transparent(opacity: .init(floatLiteral: 1))
+        paint.writesDepth = false
         core = RibbonMesh(segments: segments, material: paint)
         var hazeMaterial = UnlitMaterial()
         hazeMaterial.color = .init(tint: setup.glow, texture: RibbonMesh.glowTexture.map { .init($0) })
         hazeMaterial.blending = .transparent(opacity: 0.8)
+        hazeMaterial.writesDepth = false
         haze = RibbonMesh(segments: segments, material: hazeMaterial)
         if let haze { entity.addChild(haze.entity) }
         if let core { entity.addChild(core.entity) }
