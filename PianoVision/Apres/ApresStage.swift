@@ -54,6 +54,10 @@ final class ApresStage {
     @ObservationIgnored private var rising: [UInt8: RisingNote] = [:]
     @ObservationIgnored private var fading: [RisingNote] = []
     @ObservationIgnored private var flights: [RibbonFlight] = []
+    /// What the note looks like in flight.
+    var brushBody: BrushBody = BrushBody(rawValue: UserDefaults.standard.string(forKey: "BrushBody") ?? "") ?? .ribbon {
+        didSet { UserDefaults.standard.set(brushBody.rawValue, forKey: "BrushBody") }
+    }
     /// What notes leave in the air.
     var accent: Accent = Accent(rawValue: UserDefaults.standard.string(forKey: "Accent") ?? "") ?? .ghost {
         didSet { UserDefaults.standard.set(accent.rawValue, forKey: "Accent") }
@@ -277,7 +281,8 @@ final class ApresStage {
         let meanWidth = strokes.isEmpty ? 6 : strokes.map(\.width).reduce(0, +) / Float(strokes.count)
         let strokeWidth = min(max(meanWidth / plan.size.x * canvasSize.x * 1.6, 0.006), 0.03)
 
-        let setup = RibbonFlight.Setup(style: flightStyle, accent: accent, colour: Effects.bright(note.colour, darkRoom ? 0.18 : 0.05), glow: Effects.glowColour(note.colour),
+        let setup = RibbonFlight.Setup(style: flightStyle, body: brushBody, accent: accent,
+                                       colour: Effects.bright(note.colour, darkRoom ? 0.18 : 0.05), paint: note.colour, glow: Effects.glowColour(note.colour),
                                        pillarBase: base, pillarTop: top, keyRight: right, keyWidth: width,
                                        stops: stops, strokeWidth: strokeWidth)
         let flight = RibbonFlight(scoreIndex: scoreIndex, paints: paints, setup: setup, canvas: canvasRoot,
@@ -285,7 +290,7 @@ final class ApresStage {
         let colour = note.colour
         flight.onPaint = { [weak self] strokes in
             guard let self, !strokes.isEmpty else { return }
-            self.canvas?.paint(strokes, over: 0.12)
+            self.canvas?.paint(strokes, over: 0.3)
             self.notesPlayed = self.painted.count
         }
         flight.onTouch = { [weak self] point in self?.touchDown(at: point, colour: colour) }

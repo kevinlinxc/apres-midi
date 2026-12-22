@@ -24,6 +24,28 @@ enum FlightStyle: String, CaseIterable, Identifiable {
     }
 }
 
+/// What the note looks like on its way to the canvas.
+enum BrushBody: String, CaseIterable, Identifiable {
+    /// A broad silk ribbon of light.
+    case ribbon
+    /// A real paintbrush, loaded with the note's colour, trailing a thin line of wet paint.
+    case paintbrush
+    /// A glossy drop of liquid paint that stretches with its speed.
+    case liquid
+    /// A single fine thread of paint that whips through the air.
+    case thread
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .ribbon: "Ribbon"
+        case .paintbrush: "Paintbrush"
+        case .liquid: "Liquid"
+        case .thread: "Thread"
+        }
+    }
+}
+
 /// A strip of triangles rebuilt every frame along a path: the body of a flight.
 @MainActor
 final class RibbonMesh {
@@ -138,8 +160,11 @@ final class RibbonMesh {
 final class RibbonFlight {
     struct Setup {
         var style: FlightStyle
+        var body: BrushBody
         var accent: Accent
         var colour: UIColor
+        /// The note's paint, unbrightened.
+        var paint: UIColor
         var glow: UIColor
         /// World space.
         var pillarBase: SIMD3<Float>
@@ -160,8 +185,10 @@ final class RibbonFlight {
     private let head = ModelEntity()
     private let sparkle = Entity()
     private var ghost: RibbonMesh?
+    /// The paintbrush or drop at the head, if this body has one.
+    private let tool = Entity()
     private let segments = 64
-    private let length: Float          // seconds of path the ribbon covers
+    private var length: Float          // seconds of path the ribbon covers
     private let climb: Float           // speed out of the pillar, m/s
     private let airTime: Float
     private let skimTime: Float
@@ -190,13 +217,21 @@ final class RibbonFlight {
         case .comet: length = 0.55
         case .calligraphy: length = 0.36
         }
+        switch setup.body {
+        case .ribbon: break
+        case .paintbrush: length *= 0.9
+        case .liquid: length = 0.2
+        case .thread: length *= 1.7
+        }
         climb = height / length
         let target = canvas.convert(position: setup.stops.first?.point ?? .zero, to: nil)
         airTime = 1.05 + simd_distance(setup.pillarTop, target) * 0.42 + (setup.style == .ribbon ? 0.3 : 0)
-        skimTime = min(max(0.35 + Float(setup.stops.count) * 0.035, 0.45), 1.1)
+        // Long enough to see the brush actually working the paint on.
+        skimTime = min(max(0.7 + Float(setup.stops.count) * 0.05, 1.0), 1.8)
 
         var paint = UnlitMaterial()
-        paint.color = .init(tint: setup.colour, texture: RibbonMesh.paintTexture.map { .init($0) })
+        paint.color = .init(tint: setup.body == .ribbon ? setup.colour : setup.paint,
+                             texture: RibbonMesh.paintTexture.map { .init($0) })
         paint.blending = .transparent(opacity: .init(floatLiteral: 1))
         paint.writesDepth = false
         core = RibbonMesh(segments: segments, material: paint)
@@ -205,7 +240,7 @@ final class RibbonFlight {
         hazeMaterial.blending = .transparent(opacity: 0.8)
         hazeMaterial.writesDepth = false
         haze = RibbonMesh(segments: segments, material: hazeMaterial)
-        if let haze { entity.addChild(haze.entity) }
+        if let haze, setup.body == .ribbon { entity.addChild(haze.entity) }
         if let core { entity.addChild(core.entity) }
 
         // A bright bead of light leading the ribbon.
@@ -222,7 +257,24 @@ final class RibbonFlight {
             ghost = RibbonMesh(segments: segments * 2, material: ghostMaterial)
             if let ghost { entity.addChild(ghost.entity) }
         }
-        head.isEnabled = setup.accent == .ghost
+        head.isEnabled = setup.accent == .ghost && setup.body == .ribbon
+        switch setup.body {
+        case .paintbrush:
+            tool.addChild(Self.makePaintbrush(paint: setup.paint))
+            entity.addChild(tool)
+        case .liquid:
+            // The leading drop: glossy paint with a highlight.
+            var drop = UnlitMaterial(color: setup.paint)
+            drop.blending = .transparent(opacity: .init(floatLiteral: 1))
+            let ball = ModelEntity(mesh: .generateSphere(radius: 1), materials: [drop])
+            tool.addChild(ball)
+            let shine = ModelEntity(mesh: .generateSphere(radius: 0.32),
+                                    materials: [UnlitMaterial(color: Effects.bright(setup.paint, 0.55))])
+            shine.position = [-0.35, 0.45, 0.6]
+            tool.addChild(shine)
+            entity.addChild(tool)
+        default: break
+        }
         entity.addChild(sparkle)
 
         // A brush hand doesn't zigzag: ease the path through the stops (paint still lands on them).
@@ -389,12 +441,21 @@ final class RibbonFlight {
             let nib = simd_normalize(SIMD3<Float>(1, 1, 0))
             w = 0.006 + 0.04 * abs(simd_cross(tangent, nib).z + simd_cross(tangent, nib).x * 0.3)
         }
+        switch setup.body {
+        case .ribbon: break
+        case .paintbrush: w = 0.0035
+        case .thread: w = 0.003 + 0.0015 * sin(t * 11)
+        case .liquid: w = 0.02 * pow(q, 1.4)
+        }
         let start = smooth(0, 0.25, t)
         w = setup.keyWidth * 0.9 * (1 - start) + w * start
         let onCanvas = smooth(airTime - 0.3, airTime, t)
-        w = w * (1 - onCanvas) + setup.strokeWidth * onCanvas
+        w = w * (1 - onCanvas) + min(setup.strokeWidth, setup.body == .ribbon ? 1 : 0.008) * onCanvas
+        // Once it's on the canvas it becomes the paint: only the bit at the head is still "brush".
+        if t > airTime { w *= 1 - smooth(0.04, 0.3, s - t) }
         let fade = 1 - smooth(airTime + skimTime, airTime + skimTime + exitTime, t)
-        return w * body * fade
+        let shape = setup.body == .liquid ? 1 : body
+        return w * shape * fade
     }
 
     // MARK: Per frame
@@ -402,11 +463,14 @@ final class RibbonFlight {
     func update(deltaTime dt: Float) {
         s += dt
         let totalTime = airTime + skimTime + exitTime + length
-        var (centres, sides, widths) = sample(count: segments, span: length)
-        let hazeWidths = widths.map { $0 * (setup.style == .comet ? 4.5 : 2.6) }
+        let (centres, sides, widths, times) = sample(count: segments, span: length)
+        // The glow belongs to the flight; it's gone by the time the ribbon touches the canvas.
+        let hazeWidths = zip(widths, times).map { w, t in
+            w * (setup.style == .comet ? 4.5 : 2.6) * (1 - smooth(airTime - 0.45, airTime - 0.1, t))
+        }
         if let ghost {
             // The long exposure: a fainter, thinner copy that remembers four times as much of the path.
-            let (g, gs, gw) = sample(count: segments * 2, span: length * 4)
+            let (g, gs, gw, _) = sample(count: segments * 2, span: length * 4)
             ghost.update(centres: g.map { $0 - normal * 0.002 }, sides: gs, widths: gw.map { $0 * 0.7 })
             let fadeStart = airTime + skimTime
             ghost.entity.components.set(OpacityComponent(opacity: 1 - smooth(fadeStart, fadeStart + 1.6, s)))
@@ -420,6 +484,7 @@ final class RibbonFlight {
         let bead = (setup.style == .comet ? 0.045 : 0.028) * (1 - smooth(airTime + skimTime, airTime + skimTime + exitTime * 0.6, s))
         head.scale = SIMD3(repeating: max(bead, 0.0001) * (1 + 0.15 * sin(s * 30)))
         sparkle.position = tip
+        if !tool.children.isEmpty { poseTool(tip: tip) }
 
         if s >= airTime, !touchedDown {
             touchedDown = true
@@ -442,10 +507,67 @@ final class RibbonFlight {
         if s > totalTime + (ghost == nil ? 0.8 : 1.8) { finished = true }
     }
 
-    private func sample(count: Int, span: Float) -> ([SIMD3<Float>], [SIMD3<Float>], [Float]) {
+    /// Hold the brush (or drop) at the head: tip first through the air, then tilted back onto the
+    /// canvas the way a painter holds it, and gone as it lifts away.
+    private func poseTool(tip: SIMD3<Float>) {
+        let eps: Float = 0.01
+        var tangent = position(s) - position(s - eps)
+        let speed = simd_length(tangent) / eps
+        tangent = simd_length(tangent) > 1e-6 ? simd_normalize(tangent) : [0, 1, 0]
+        let n = normal
+        let grow = smooth(0, 0.25, s)
+        let gone = 1 - smooth(airTime + skimTime, airTime + skimTime + exitTime * 0.7, s)
+        tool.position = tip
+        switch setup.body {
+        case .paintbrush:
+            let onCanvas = smooth(airTime - 0.35, airTime, s)
+            var axis = -tangent * (1 - onCanvas) + simd_normalize(n * 0.8 - tangent * 0.6) * onCanvas
+            axis = simd_length(axis) > 1e-4 ? simd_normalize(axis) : [0, 1, 0]
+            tool.orientation = simd_quatf(from: [0, 1, 0], to: axis)
+            tool.scale = SIMD3(repeating: max(grow * gone, 0.001))
+        case .liquid:
+            // Stretch along the motion, squash across it.
+            let stretch = 1 + min(speed * 0.35, 1.6)
+            tool.orientation = simd_quatf(from: [0, 1, 0], to: tangent)
+            let r: Float = 0.0105 * max(grow * gone, 0.01)
+            tool.scale = [r / sqrt(stretch), r * stretch, r / sqrt(stretch)]
+        default: break
+        }
+    }
+
+    /// A round sable brush: lacquered handle, nickel ferrule, and a tuft loaded with paint. The tip
+    /// is at the origin and the handle runs up +y.
+    static func makePaintbrush(paint: UIColor) -> Entity {
+        let brush = Entity()
+        let tuft = ModelEntity(mesh: .generateCone(height: 0.026, radius: 0.0048),
+                               materials: [UnlitMaterial(color: paint)])
+        tuft.position = [0, 0.013, 0]
+        let belly = ModelEntity(mesh: .generateSphere(radius: 0.0052), materials: [UnlitMaterial(color: paint)])
+        belly.position = [0, 0.02, 0]
+        belly.scale = [1, 1.4, 1]
+        let ferrule = ModelEntity(mesh: .generateCylinder(height: 0.016, radius: 0.0046),
+                                  materials: [UnlitMaterial(color: UIColor(white: 0.72, alpha: 1))])
+        ferrule.position = [0, 0.034, 0]
+        let band = ModelEntity(mesh: .generateCylinder(height: 0.0015, radius: 0.0048),
+                               materials: [UnlitMaterial(color: UIColor(white: 0.92, alpha: 1))])
+        band.position = [0, 0.041, 0]
+        let handle = ModelEntity(mesh: .generateCylinder(height: 0.12, radius: 0.0036),
+                                 materials: [UnlitMaterial(color: UIColor(red: 0.42, green: 0.07, blue: 0.06, alpha: 1))])
+        handle.position = [0, 0.102, 0]
+        let end = ModelEntity(mesh: .generateSphere(radius: 0.0036),
+                              materials: [UnlitMaterial(color: UIColor(red: 0.42, green: 0.07, blue: 0.06, alpha: 1))])
+        end.position = [0, 0.162, 0]
+        // The cone points up by default; turn it so the tuft narrows to the tip.
+        tuft.orientation = simd_quatf(angle: .pi, axis: [1, 0, 0])
+        for part in [tuft, belly, ferrule, band, handle, end] { brush.addChild(part) }
+        return brush
+    }
+
+    private func sample(count: Int, span: Float) -> ([SIMD3<Float>], [SIMD3<Float>], [Float], [Float]) {
         var centres = [SIMD3<Float>](repeating: .zero, count: count)
         var sides = centres
         var widths = [Float](repeating: 0, count: count)
+        var times = widths
         for i in 0..<count {
             let q = Float(i) / Float(count - 1)
             let t = max(s - span * (1 - q), -length)
@@ -453,6 +575,7 @@ final class RibbonFlight {
             var tangent = position(t + eps) - position(t - eps)
             tangent = simd_length(tangent) > 1e-6 ? simd_normalize(tangent) : [0, 1, 0]
             centres[i] = position(t)
+            times[i] = t
             sides[i] = side(t, tangent: tangent)
             widths[i] = width(t, along: q, tangent: tangent)
         }
@@ -471,7 +594,7 @@ final class RibbonFlight {
         for i in 0..<count where s - span * (1 - Float(i) / Float(count - 1)) > airTime - 0.05 {
             centres[i] += n * 0.004
         }
-        return (centres, sides, widths)
+        return (centres, sides, widths, times)
     }
 
     private func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float {

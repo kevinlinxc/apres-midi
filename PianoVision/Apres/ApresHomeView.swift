@@ -85,6 +85,11 @@ struct ApresHomeView: View {
                 }
                 .pickerStyle(.segmented)
                 .frame(maxWidth: 420)
+                Picker("Brush", selection: $stage.brushBody) {
+                    ForEach(BrushBody.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 420)
                 Picker("Trail", selection: $stage.accent) {
                     ForEach(Accent.allCases) { Text($0.title).tag($0) }
                 }
@@ -139,6 +144,9 @@ struct ApresHomeView: View {
         if args.contains("-dark") { appModel.stage.darkRoom = true }
         if let f = args.firstIndex(of: "-flight"), f + 1 < args.count, let style = FlightStyle(rawValue: args[f + 1]) {
             appModel.stage.flightStyle = style
+        }
+        if let f = args.firstIndex(of: "-body"), f + 1 < args.count, let body = BrushBody(rawValue: args[f + 1]) {
+            appModel.stage.brushBody = body
         }
         if let f = args.firstIndex(of: "-accent"), f + 1 < args.count, let accent = Accent(rawValue: args[f + 1]) {
             appModel.stage.accent = accent
