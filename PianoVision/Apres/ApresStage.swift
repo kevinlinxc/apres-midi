@@ -53,7 +53,11 @@ final class ApresStage {
     @ObservationIgnored private var canvasPlaced = false
     @ObservationIgnored private var rising: [UInt8: RisingNote] = [:]
     @ObservationIgnored private var fading: [RisingNote] = []
-    @ObservationIgnored private var flights: [Flight] = []
+    @ObservationIgnored private var flights: [RibbonFlight] = []
+    /// How notes travel to the canvas.
+    var flightStyle: FlightStyle = FlightStyle(rawValue: UserDefaults.standard.string(forKey: "FlightStyle") ?? "") ?? .ribbon {
+        didSet { UserDefaults.standard.set(flightStyle.rawValue, forKey: "FlightStyle") }
+    }
     @ObservationIgnored private var transients: [(entity: Entity, until: TimeInterval)] = []
     @ObservationIgnored private var finaleStarted = false
     @ObservationIgnored private var revealStart: TimeInterval?
@@ -85,29 +89,6 @@ final class ApresStage {
         init(note: UInt8, scoreIndex: Int?, colour: UIColor, core: ModelEntity, halo: ModelEntity, plate: ModelEntity) {
             self.note = note; self.scoreIndex = scoreIndex; self.colour = colour
             self.core = core; self.halo = halo; self.plate = plate
-        }
-    }
-
-    private final class Flight {
-        let scoreIndex: Int
-        let paints: Bool
-        let colour: UIColor
-        let container: Entity
-        let pillar: Entity
-        let brush: ModelEntity
-        let glow: ModelEntity
-        let trail: Entity
-        let from: SIMD3<Float>
-        let fromRotation: simd_quatf
-        let duration: Float
-        let lift: Float
-        var t: Float = 0
-        var landed = false
-        init(scoreIndex: Int, paints: Bool, colour: UIColor, container: Entity, pillar: Entity, brush: ModelEntity,
-             glow: ModelEntity, trail: Entity, from: SIMD3<Float>, fromRotation: simd_quatf, duration: Float, lift: Float) {
-            self.scoreIndex = scoreIndex; self.paints = paints; self.colour = colour; self.container = container
-            self.pillar = pillar; self.brush = brush; self.glow = glow; self.trail = trail; self.from = from
-            self.fromRotation = fromRotation; self.duration = duration; self.lift = lift
         }
     }
 
@@ -163,7 +144,7 @@ final class ApresStage {
     private func clearNotes() {
         for note in rising.values { note.entity.removeFromParent() }
         for note in fading { note.entity.removeFromParent() }
-        for flight in flights { flight.container.removeFromParent() }
+        for flight in flights { flight.entity.removeFromParent() }
         for item in transients { item.entity.removeFromParent() }
         rising.removeAll(); fading.removeAll(); flights.removeAll(); transients.removeAll()
     }
@@ -283,51 +264,78 @@ final class ApresStage {
     // MARK: Flights
 
     private func launchFlight(from note: RisingNote, scoreIndex: Int) {
-        let worldPosition = note.entity.convert(position: [0, note.height / 2, 0], to: nil)
-        let rotation = note.entity.orientation(relativeTo: nil)
-        let coreScale = note.core.scale(relativeTo: nil)
-        let haloScale = note.halo.scale(relativeTo: nil)
+        guard let plan, let keyboardEntity else { note.entity.removeFromParent(); return }
+        let base = note.entity.convert(position: [0, note.lift, 0], to: nil)
+        let top = note.entity.convert(position: [0, note.lift + note.height, 0], to: nil)
+        let right = simd_normalize(keyboardEntity.convert(direction: [1, 0, 0], to: nil))
+        let width = geometry.keyWidth(note.note)
         note.entity.removeFromParent()
 
-        let container = Entity()
-        container.position = worldPosition
-        container.orientation = rotation
-        // The column of light, carried along as it melts away.
-        let pillar = Entity()
-        let core = ModelEntity(mesh: unitBox, materials: note.core.model?.materials ?? [])
-        core.scale = coreScale
-        let halo = ModelEntity(mesh: unitBox, materials: note.halo.model?.materials ?? [])
-        halo.scale = haloScale
-        pillar.addChild(core)
-        pillar.addChild(halo)
-        container.addChild(pillar)
-
-        var material = UnlitMaterial()
-        material.color = .init(tint: note.colour, texture: brushTexture.map { .init($0) })
-        material.blending = .transparent(opacity: .init(floatLiteral: 1))
-        let brush = ModelEntity(mesh: unitPlane, materials: [material])
-        brush.scale = [0.001, 0.001, 1]
-        brush.components.set(OpacityComponent(opacity: 0))
-        container.addChild(brush)
-
-        let light = Effects.glowColour(note.colour)
-        let glow = ModelEntity(mesh: unitPlane, materials: [Effects.glow(light, opacity: 0.55)])
-        glow.position = [0, 0, -0.002]
-        glow.scale = [0.001, 0.001, 1]
-        container.addChild(glow)
-
-        let trail = Entity()
-        trail.components.set(Effects.trail(light))
-        container.addChild(trail)
-        root.addChild(container)
-
+        let assignment = assignments[scoreIndex]
         let paints = !painted.contains(scoreIndex)
         if paints { painted.insert(scoreIndex) }
-        let distance = simd_distance(worldPosition, canvasTargetWorld(scoreIndex))
-        flights.append(Flight(scoreIndex: scoreIndex, paints: paints, colour: note.colour, container: container,
-                              pillar: pillar, brush: brush, glow: glow, trail: trail, from: worldPosition,
-                              fromRotation: rotation, duration: 0.95 + distance * 0.4,
-                              lift: 0.18 + Float.random(in: 0...0.16)))
+        let strokes = paints ? Array(plan.palette[assignment.paletteIndex].strokes[assignment.strokes]) : []
+        let stops = Self.stops(for: strokes, style: flightStyle, assignment: assignment) { canvasPoint($0) }
+        let meanWidth = strokes.isEmpty ? 6 : strokes.map(\.width).reduce(0, +) / Float(strokes.count)
+        let strokeWidth = min(max(meanWidth / plan.size.x * canvasSize.x * 1.6, 0.006), 0.03)
+
+        let setup = RibbonFlight.Setup(style: flightStyle, colour: Effects.bright(note.colour, darkRoom ? 0.35 : 0.1), glow: Effects.glowColour(note.colour),
+                                       pillarBase: base, pillarTop: top, keyRight: right, keyWidth: width,
+                                       stops: stops, strokeWidth: strokeWidth)
+        let flight = RibbonFlight(scoreIndex: scoreIndex, paints: paints, setup: setup, canvas: canvasRoot,
+                                  glowMaterial: Effects.glow(Effects.glowColour(note.colour), opacity: 0.9))
+        let colour = note.colour
+        flight.onPaint = { [weak self] strokes in
+            guard let self, !strokes.isEmpty else { return }
+            self.canvas?.paint(strokes, over: 0.12)
+            self.notesPlayed = self.painted.count
+        }
+        flight.onTouch = { [weak self] point in self?.touchDown(at: point, colour: colour) }
+        root.addChild(flight.entity)
+        flights.append(flight)
+    }
+
+    /// Group a note's strokes into the stops its ribbon passes through, in the order the style
+    /// paints them.
+    private static func stops(for strokes: [PlannedStroke], style: FlightStyle, assignment: StrokeAssignment,
+                              point: (SIMD2<Float>) -> SIMD3<Float>) -> [(point: SIMD3<Float>, strokes: [PlannedStroke])] {
+        guard !strokes.isEmpty else { return [(point(assignment.target), [])] }
+        func centre(_ s: PlannedStroke) -> SIMD2<Float> { s.points.reduce(.zero, +) / Float(max(s.points.count, 1)) }
+        let centres = strokes.map(centre)
+        let mid = centres.reduce(.zero, +) / Float(centres.count)
+        var order = Array(strokes.indices)
+        switch style {
+        case .ribbon:
+            // Nearest neighbour, starting from the top-left of the patch: a scrubbing brush.
+            var rest = Set(order), path: [Int] = []
+            var current = order.min { centres[$0].x + centres[$0].y < centres[$1].x + centres[$1].y }!
+            while true {
+                path.append(current); rest.remove(current)
+                guard let next = rest.min(by: { simd_distance(centres[$0], centres[current]) < simd_distance(centres[$1], centres[current]) }) else { break }
+                current = next
+            }
+            order = path
+        case .comet:
+            // Around the centre and inward: a little vortex.
+            order.sort {
+                let a = centres[$0] - mid, b = centres[$1] - mid
+                let ka = atan2(a.y, a.x) - simd_length(a) * 0.08, kb = atan2(b.y, b.x) - simd_length(b) * 0.08
+                return ka < kb
+            }
+        case .calligraphy:
+            // One long sweep along the brush direction.
+            let d = assignment.direction
+            order.sort { simd_dot(centres[$0], d) < simd_dot(centres[$1], d) }
+        }
+        let groups = min(order.count, 22)
+        var result: [(point: SIMD3<Float>, strokes: [PlannedStroke])] = []
+        for g in 0..<groups {
+            let lo = g * order.count / groups, hi = (g + 1) * order.count / groups
+            let members = order[lo..<hi]
+            let c = members.map { centres[$0] }.reduce(.zero, +) / Float(members.count)
+            result.append((point(c), members.map { strokes[$0] }))
+        }
+        return result
     }
 
     private func canvasPoint(_ pixel: SIMD2<Float>) -> SIMD3<Float> {
@@ -335,69 +343,21 @@ final class ApresStage {
         return [(pixel.x / plan.size.x - 0.5) * canvasSize.x, (0.5 - pixel.y / plan.size.y) * canvasSize.y, 0.012]
     }
 
-    private func canvasTargetWorld(_ scoreIndex: Int) -> SIMD3<Float> {
-        canvasRoot.convert(position: canvasPoint(assignments[scoreIndex].target), to: nil)
-    }
-
     private func updateFlights(_ dt: Float) {
-        for flight in flights {
-            flight.t += dt / flight.duration
-            let t = min(flight.t, 1)
-            let assignment = assignments[flight.scoreIndex]
-            let target = canvasTargetWorld(flight.scoreIndex)
-            // Lift off, swoop up and over, and come in to the canvas.
-            let mid = (flight.from + target) / 2 + SIMD3<Float>(0, flight.lift, 0)
-            let e = t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2
-            let a = flight.from + (mid - flight.from) * e
-            let b = mid + (target - mid) * e
-            flight.container.position = a + (b - a) * e
-
-            // Turn from upright on the key to lying flat on the canvas, along the stroke's direction.
-            let angle = atan2(-assignment.direction.y, assignment.direction.x)
-            let canvasRotation = canvasRoot.orientation(relativeTo: nil) * simd_quatf(angle: angle, axis: [0, 0, 1])
-            flight.container.orientation = simd_slerp(flight.fromRotation, canvasRotation, min(e * 1.4, 1))
-
-            // The column of light melts into a brush stroke.
-            let morph = smoothstep(0, 0.45, t)
-            flight.pillar.scale = SIMD3(1 - morph * 0.5, 1 - morph * 0.93, 1 - morph * 0.5)
-            flight.pillar.components.set(OpacityComponent(opacity: 1 - morph))
-            let strokeLength: Float = 0.045 + 0.04 * min(Float(assignment.strokes.count) / 60, 1)
-            let grow = smoothstep(0.1, 0.55, t)
-            flight.brush.scale = [strokeLength * grow + 0.001, strokeLength * 0.3 * grow + 0.001, 1]
-            flight.glow.scale = SIMD3(repeating: strokeLength * 1.6 * grow + 0.001) * SIMD3(1, 0.6, 1)
-            if !flight.landed {
-                flight.brush.components.set(OpacityComponent(opacity: grow))
-            }
-
-            if flight.t >= 1, !flight.landed {
-                flight.landed = true
-                flight.trail.components[ParticleEmitterComponent.self]?.isEmitting = false
-                land(flight, assignment: assignment)
-            }
-            if flight.landed {
-                let fade = max(0, 1 - (flight.t - 1) * flight.duration / 0.35)
-                flight.brush.components.set(OpacityComponent(opacity: fade))
-                flight.glow.components.set(OpacityComponent(opacity: fade))
-            }
-        }
+        for flight in flights { flight.update(deltaTime: dt) }
         flights.removeAll { flight in
-            // Leave a moment for the trail's last sparks to fade.
-            guard flight.landed, (flight.t - 1) * flight.duration > 1.0 else { return false }
-            flight.container.removeFromParent()
+            guard flight.finished else { return false }
+            flight.entity.removeFromParent()
             return true
         }
     }
 
-    private func land(_ flight: Flight, assignment: StrokeAssignment) {
-        if flight.paints, let plan {
-            notesPlayed = painted.count
-            canvas?.paint(plan.palette[assignment.paletteIndex].strokes[assignment.strokes], over: 0.5)
-        }
+    private func touchDown(at world: SIMD3<Float>, colour: UIColor) {
         let splash = Entity()
-        splash.position = canvasPoint(assignment.target) + [0, 0, 0.01]
-        splash.components.set(Effects.splash(flight.colour))
+        splash.position = canvasRoot.convert(position: world, from: nil) + [0, 0, 0.01]
+        splash.components.set(Effects.splash(colour))
         let flash = Entity()
-        flash.components.set(Effects.landingFlash(Effects.glowColour(flight.colour)))
+        flash.components.set(Effects.landingFlash(Effects.glowColour(colour)))
         splash.addChild(flash)
         canvasRoot.addChild(splash)
         splash.components[ParticleEmitterComponent.self]?.burst()

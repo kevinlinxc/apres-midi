@@ -80,6 +80,11 @@ struct ApresHomeView: View {
                     Toggle("Dark room", isOn: $stage.darkRoom)
                 }
                 .toggleStyle(.button)
+                Picker("Flight", selection: $stage.flightStyle) {
+                    ForEach(FlightStyle.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 420)
                 if stage.phase == .finished {
                     Text("Finished: \(stage.painting.title)").font(.headline)
                 }
@@ -127,6 +132,9 @@ struct ApresHomeView: View {
         if args.contains("-raisekeys") { appModel.tracker.placeUncalibrated(at: [-0.6, 1.2, -0.75]) }
         if args.contains("-nosheet") { appModel.stage.showSheetMusic = false }
         if args.contains("-dark") { appModel.stage.darkRoom = true }
+        if let f = args.firstIndex(of: "-flight"), f + 1 < args.count, let style = FlightStyle(rawValue: args[f + 1]) {
+            appModel.stage.flightStyle = style
+        }
         try? await Task.sleep(for: .seconds(1))
         await play()
         try? await Task.sleep(for: .seconds(1))

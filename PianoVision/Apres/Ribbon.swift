@@ -1,0 +1,457 @@
+import Metal
+import RealityKit
+import UIKit
+
+/// How a released note travels to the canvas and paints itself on.
+enum FlightStyle: String, CaseIterable, Identifiable {
+    /// The column of light peels off into a silk ribbon that turns a loop-the-loop, dives in and
+    /// drags itself across the canvas like a loaded brush.
+    case ribbon
+    /// A tight corkscrew of light with a glittering tail that spirals onto the canvas, swirling the
+    /// paint on in a little vortex.
+    case comet
+    /// A calligrapher's flourish: the ribbon swells and thins with its angle like a pen nib, writes
+    /// an S through the air, and lays the paint down in one long sweep.
+    case calligraphy
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .ribbon: "Ribbon"
+        case .comet: "Comet"
+        case .calligraphy: "Calligraphy"
+        }
+    }
+}
+
+/// A strip of triangles rebuilt every frame along a path: the body of a flight.
+@MainActor
+final class RibbonMesh {
+    let entity: ModelEntity
+    private let mesh: LowLevelMesh
+    private let count: Int
+
+    private struct Vertex { var x, y, z, u, v: Float }
+
+    init?(segments: Int, material: any RealityKit.Material) {
+        count = segments
+        var descriptor = LowLevelMesh.Descriptor()
+        descriptor.vertexCapacity = segments * 2
+        descriptor.indexCapacity = (segments - 1) * 12
+        descriptor.vertexAttributes = [
+            .init(semantic: .position, format: .float3, offset: 0),
+            .init(semantic: .uv0, format: .float2, offset: 12),
+        ]
+        descriptor.vertexLayouts = [.init(bufferIndex: 0, bufferStride: MemoryLayout<Vertex>.stride)]
+        descriptor.indexType = .uint32
+        guard let mesh = try? LowLevelMesh(descriptor: descriptor) else { return nil }
+        self.mesh = mesh
+        // Both faces, since a ribbon twists and we see it from both sides.
+        mesh.withUnsafeMutableIndices { raw in
+            let indices = raw.bindMemory(to: UInt32.self)
+            var k = 0
+            for i in 0..<(segments - 1) {
+                let l0 = UInt32(i * 2), r0 = l0 + 1, l1 = l0 + 2, r1 = l0 + 3
+                for index in [l0, r0, l1, r0, r1, l1, l0, l1, r0, r0, l1, r1] {
+                    indices[k] = index; k += 1
+                }
+            }
+        }
+        guard let resource = try? MeshResource(from: mesh) else { return nil }
+        entity = ModelEntity(mesh: resource, materials: [material])
+    }
+
+    /// `centres`, `sides` (unit) and `widths` are in the entity's parent space, tail first.
+    func update(centres: [SIMD3<Float>], sides: [SIMD3<Float>], widths: [Float]) {
+        var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude), hi = -lo
+        mesh.withUnsafeMutableBytes(bufferIndex: 0) { raw in
+            let vertices = raw.bindMemory(to: Vertex.self)
+            for i in 0..<count {
+                let u = Float(i) / Float(count - 1)
+                let half = sides[i] * widths[i] / 2
+                let l = centres[i] - half, r = centres[i] + half
+                vertices[i * 2] = Vertex(x: l.x, y: l.y, z: l.z, u: u, v: 0)
+                vertices[i * 2 + 1] = Vertex(x: r.x, y: r.y, z: r.z, u: u, v: 1)
+                lo = simd_min(lo, simd_min(l, r)); hi = simd_max(hi, simd_max(l, r))
+            }
+        }
+        mesh.parts.replaceAll([LowLevelMesh.Part(indexCount: (count - 1) * 12, topology: .triangle,
+                                                 bounds: BoundingBox(min: lo - 0.01, max: hi + 0.01))])
+    }
+
+    // MARK: Textures
+
+    /// Paint ribbon: fades in from the tail, soft at the edges, with bristle streaks and a glossy
+    /// highlight running along it so it reads as a thick, wet stroke rather than a flat band.
+    static let paintTexture: TextureResource? = makeTexture { u, v, row in
+        let tail = smooth(0, 0.4, u)
+        let edge = smooth(0, 0.16, v) * smooth(0, 0.16, 1 - v)
+        let sheen = 0.25 * exp(-pow((v - 0.32) / 0.06, 2))
+        let tone = min(1, row + sheen + 0.35 * smooth(0.85, 1, u))
+        return (tone, tail * edge)
+    }
+
+    /// Glow ribbon: a wide soft haze around the paint.
+    static let glowTexture: TextureResource? = makeTexture { u, v, _ in
+        let d = (v - 0.5) * 2
+        return (1, smooth(0, 0.5, u) * exp(-d * d * 3.2) * 0.55)
+    }
+
+    private static func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float {
+        let t = min(max((x - a) / (b - a), 0), 1)
+        return t * t * (3 - 2 * t)
+    }
+
+    private static func makeTexture(_ f: (Float, Float, Float) -> (Float, Float)) -> TextureResource? {
+        let w = 256, h = 64
+        var rows = [Float](repeating: 1, count: h)
+        var rng = SystemRandomNumberGenerator()
+        for j in 0..<h { rows[j] = Float.random(in: 0.62...1, using: &rng) }
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        for j in 0..<h {
+            for i in 0..<w {
+                let (tone, alpha) = f(Float(i) / Float(w - 1), Float(j) / Float(h - 1), rows[j])
+                let a = min(max(alpha, 0), 1), t = min(max(tone, 0), 1)
+                let k = (j * w + i) * 4
+                pixels[k] = UInt8(t * a * 255); pixels[k + 1] = pixels[k]; pixels[k + 2] = pixels[k]
+                pixels[k + 3] = UInt8(a * 255)
+            }
+        }
+        guard let provider = CGDataProvider(data: Data(pixels) as CFData),
+              let image = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                                  provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        else { return nil }
+        return try? TextureResource.generate(from: image, options: .init(semantic: .color))
+    }
+}
+
+/// One note's journey: out of its column of light, through the air and across the canvas.
+@MainActor
+final class RibbonFlight {
+    struct Setup {
+        var style: FlightStyle
+        var colour: UIColor
+        var glow: UIColor
+        /// World space.
+        var pillarBase: SIMD3<Float>
+        var pillarTop: SIMD3<Float>
+        var keyRight: SIMD3<Float>
+        var keyWidth: Float
+        /// Groups of strokes to lay down, in canvas-local positions (z on the surface), in order.
+        var stops: [(point: SIMD3<Float>, strokes: [PlannedStroke])]
+        var strokeWidth: Float
+    }
+
+    let entity = Entity()
+    let scoreIndex: Int
+    let paints: Bool
+    private let setup: Setup
+    private let core: RibbonMesh?
+    private let haze: RibbonMesh?
+    private let head = ModelEntity()
+    private let sparkle = Entity()
+    private let segments = 64
+    private let length: Float          // seconds of path the ribbon covers
+    private let climb: Float           // speed out of the pillar, m/s
+    private let airTime: Float
+    private let skimTime: Float
+    private let exitTime: Float = 0.55
+    private var s: Float = 0
+    private var stopIndex = 0
+    private(set) var landed = false
+    private(set) var finished = false
+    private var touchedDown = false
+
+    var onPaint: ([PlannedStroke]) -> Void = { _ in }
+    var onTouch: (SIMD3<Float>) -> Void = { _ in }
+
+    private weak var canvas: Entity?
+    private var stopLengths: [Float] = []
+    private var skimPath: [SIMD3<Float>] = []
+
+    init(scoreIndex: Int, paints: Bool, setup: Setup, canvas: Entity, glowMaterial: any RealityKit.Material) {
+        self.scoreIndex = scoreIndex
+        self.paints = paints
+        self.setup = setup
+        self.canvas = canvas
+        let height = max(simd_distance(setup.pillarBase, setup.pillarTop), 0.02)
+        switch setup.style {
+        case .ribbon: length = 0.42
+        case .comet: length = 0.55
+        case .calligraphy: length = 0.36
+        }
+        climb = height / length
+        let target = canvas.convert(position: setup.stops.first?.point ?? .zero, to: nil)
+        airTime = 1.05 + simd_distance(setup.pillarTop, target) * 0.42 + (setup.style == .ribbon ? 0.3 : 0)
+        skimTime = min(max(0.35 + Float(setup.stops.count) * 0.035, 0.45), 1.1)
+
+        var paint = UnlitMaterial()
+        paint.color = .init(tint: setup.colour, texture: RibbonMesh.paintTexture.map { .init($0) })
+        paint.blending = .transparent(opacity: .init(floatLiteral: 1))
+        core = RibbonMesh(segments: segments, material: paint)
+        var hazeMaterial = UnlitMaterial()
+        hazeMaterial.color = .init(tint: setup.glow, texture: RibbonMesh.glowTexture.map { .init($0) })
+        hazeMaterial.blending = .transparent(opacity: 0.8)
+        haze = RibbonMesh(segments: segments, material: hazeMaterial)
+        if let haze { entity.addChild(haze.entity) }
+        if let core { entity.addChild(core.entity) }
+
+        // A bright bead of light leading the ribbon.
+        head.model = ModelComponent(mesh: .generatePlane(width: 1, height: 1), materials: [glowMaterial])
+        head.components.set(BillboardComponent())
+        head.scale = SIMD3(repeating: 0.05)
+        entity.addChild(head)
+        sparkle.components.set(Effects.trail(setup.glow))
+        entity.addChild(sparkle)
+
+        // A brush hand doesn't zigzag: ease the path through the stops (paint still lands on them).
+        var path = setup.stops.map(\.point)
+        if path.count > 2 {
+            for _ in 0..<2 {
+                var next = path
+                for i in 1..<(path.count - 1) { next[i] = path[i - 1] * 0.25 + path[i] * 0.5 + path[i + 1] * 0.25 }
+                path = next
+            }
+        }
+        skimPath = path
+        // Arc length along the stops, so the skim moves at an even pace.
+        var total: Float = 0
+        stopLengths = [0]
+        for i in 1..<max(setup.stops.count, 1) {
+            total += simd_distance(path[i - 1], path[i])
+            stopLengths.append(total)
+        }
+    }
+
+    // MARK: Path
+
+    private var normal: SIMD3<Float> {
+        guard let canvas else { return [0, 0, 1] }
+        return simd_normalize(canvas.convert(direction: [0, 0, 1], to: nil))
+    }
+
+    private func world(_ local: SIMD3<Float>) -> SIMD3<Float> {
+        canvas?.convert(position: local, to: nil) ?? local
+    }
+
+    private func stopPoint(_ i: Int) -> SIMD3<Float> {
+        world(skimPath.isEmpty ? .zero : skimPath[min(max(i, 0), skimPath.count - 1)])
+    }
+
+    /// Where the head of the ribbon is `t` seconds after the key was let go.
+    private func position(_ t: Float) -> SIMD3<Float> {
+        let up = SIMD3<Float>(0, 1, 0)
+        if t <= 0 {
+            // Still inside the column of light: the ribbon is the pillar, peeling up from its top.
+            let height = simd_distance(setup.pillarBase, setup.pillarTop)
+            return setup.pillarTop + up * max(t * climb, -height)
+        }
+        let n = normal
+        let landing = stopPoint(0)
+        if t < airTime {
+            let u = t / airTime
+            let p0 = setup.pillarTop
+            let p1 = p0 + up * (climb * airTime / 3)
+            let p3 = landing
+            let p2 = landing + n * 0.32 + up * 0.05
+            let a = 1 - u
+            let w0: Float = a * a * a, w1: Float = 3 * a * a * u, w2: Float = 3 * a * u * u, w3: Float = u * u * u
+            var base = p0 * w0
+            base += p1 * w1
+            base += p2 * w2
+            base += p3 * w3
+            return base + flourish(u, from: p0, to: p3, n: n)
+        }
+        let skim = t - airTime
+        if skim < skimTime {
+            return skimPoint(skim / skimTime)
+        }
+        // Lift away from the canvas and fade.
+        let e = (skim - skimTime)
+        let last = stopPoint(setup.stops.count - 1)
+        let prev = stopPoint(setup.stops.count - 2)
+        let along = simd_length(last - prev) > 1e-5 ? simd_normalize(last - prev) : SIMD3<Float>(1, 0, 0)
+        let lift: Float = e * e * 0.9 + e * 0.05
+        var out = last + along * (e * 0.25)
+        out += n * lift
+        out += up * (e * 0.12)
+        return out
+    }
+
+    /// The style's signature shape, layered on the plain arc. Zero at both ends.
+    private func flourish(_ u: Float, from p0: SIMD3<Float>, to p3: SIMD3<Float>, n: SIMD3<Float>) -> SIMD3<Float> {
+        let up = SIMD3<Float>(0, 1, 0)
+        var travel = p3 - p0
+        travel.y = 0
+        let forward = simd_length(travel) > 1e-4 ? simd_normalize(travel) : -n
+        let side = simd_normalize(simd_cross(forward, up))
+        let envelope = sin(Float.pi * u)
+        switch setup.style {
+        case .ribbon:
+            // One big loop-the-loop, back over itself in a vertical circle.
+            let w = smooth(0.18, 0.62, u)
+            let r: Float = 0.17
+            let angle = 2 * Float.pi * w
+            return r * (-sin(angle) * side + (1 - cos(angle)) * up) - forward * 0.06 * sin(2 * Float.pi * u) * envelope
+        case .comet:
+            // A corkscrew around the path, tight at both ends.
+            let turns: Float = 3.5
+            let angle = 2 * Float.pi * turns * u
+            let r = 0.075 * pow(envelope, 0.8)
+            return r * (cos(angle) * side + sin(angle) * up)
+        case .calligraphy:
+            // A lazy S through the air, with a little hitch at the top.
+            return side * 0.2 * sin(2 * Float.pi * u) * envelope + up * 0.07 * sin(3 * Float.pi * u) * envelope
+        }
+    }
+
+    private func skimPoint(_ q: Float) -> SIMD3<Float> {
+        let count = setup.stops.count
+        guard count > 1, let total = stopLengths.last, total > 1e-5 else { return stopPoint(0) }
+        let d = q * total
+        var i = 0
+        while i < count - 2, stopLengths[i + 1] < d { i += 1 }
+        let span = max(stopLengths[i + 1] - stopLengths[i], 1e-5)
+        let f = min(max((d - stopLengths[i]) / span, 0), 1)
+        // Catmull-Rom between stops, for a fluid hand.
+        let p0 = stopPoint(i - 1), p1 = stopPoint(i), p2 = stopPoint(i + 1), p3 = stopPoint(i + 2)
+        let f2 = f * f, f3 = f2 * f
+        let a: SIMD3<Float> = 2 * p1
+        let b: SIMD3<Float> = (p2 - p0) * f
+        var c: SIMD3<Float> = 2 * p0 - 5 * p1
+        c += 4 * p2 - p3
+        c *= f2
+        var e: SIMD3<Float> = 3 * p1 - p0
+        e += p3 - 3 * p2
+        e *= f3
+        return 0.5 * (a + b + c + e)
+    }
+
+    /// Which way the ribbon's width lies at time `t`.
+    private func side(_ t: Float, tangent: SIMD3<Float>) -> SIMD3<Float> {
+        let n = normal
+        let up = SIMD3<Float>(0, 1, 0)
+        if t <= 0 { return setup.keyRight }
+        var air = simd_cross(tangent, up)
+        if simd_length(air) < 1e-3 { air = setup.keyRight }
+        air = simd_normalize(air)
+        let u = min(t / airTime, 1)
+        let twist: Float
+        switch setup.style {
+        case .ribbon: twist = 1.1 * sin(2 * Float.pi * u)
+        case .comet: twist = 2 * Float.pi * 2 * u
+        case .calligraphy: twist = 0.9 * sin(3 * Float.pi * u)
+        }
+        air = simd_act(simd_quatf(angle: twist, axis: tangent), air)
+        // Peel off flat like the pillar's face, then settle flat onto the canvas.
+        let start = smooth(0, 0.22, t)
+        var s = simd_normalize(mix(setup.keyRight, air, t: start))
+        var flat = simd_cross(n, tangent)
+        if simd_length(flat) > 1e-3 {
+            flat = simd_normalize(flat)
+            if simd_dot(flat, s) < 0 { flat = -flat }
+            s = simd_normalize(mix(s, flat, t: smooth(airTime - 0.35, airTime, t)))
+        }
+        return s
+    }
+
+    private func width(_ t: Float, along q: Float, tangent: SIMD3<Float>) -> Float {
+        let body = smooth(0, 0.3, q) * (1 - 0.55 * smooth(0.86, 1, q))
+        if t <= 0 { return setup.keyWidth * 0.9 }
+        let u = min(t / airTime, 1)
+        var w: Float
+        switch setup.style {
+        case .ribbon: w = 0.03 + 0.012 * sin(Float.pi * u)
+        case .comet: w = 0.014
+        case .calligraphy:
+            // A broad nib held at 40°: wide on the downstrokes, a hairline across.
+            let nib = simd_normalize(SIMD3<Float>(1, 1, 0))
+            w = 0.006 + 0.04 * abs(simd_cross(tangent, nib).z + simd_cross(tangent, nib).x * 0.3)
+        }
+        let start = smooth(0, 0.25, t)
+        w = setup.keyWidth * 0.9 * (1 - start) + w * start
+        let onCanvas = smooth(airTime - 0.3, airTime, t)
+        w = w * (1 - onCanvas) + setup.strokeWidth * onCanvas
+        let fade = 1 - smooth(airTime + skimTime, airTime + skimTime + exitTime, t)
+        return w * body * fade
+    }
+
+    // MARK: Per frame
+
+    func update(deltaTime dt: Float) {
+        s += dt
+        let totalTime = airTime + skimTime + exitTime + length
+        var centres = [SIMD3<Float>](repeating: .zero, count: segments)
+        var sides = centres
+        var widths = [Float](repeating: 0, count: segments)
+        var hazeWidths = widths
+        let tailLimit = -length
+        for i in 0..<segments {
+            let q = Float(i) / Float(segments - 1)
+            let t = max(s - length * (1 - q), tailLimit)
+            let p = position(t)
+            let eps: Float = 0.008
+            var tangent = position(t + eps) - position(t - eps)
+            tangent = simd_length(tangent) > 1e-6 ? simd_normalize(tangent) : [0, 1, 0]
+            centres[i] = p
+            sides[i] = side(t, tangent: tangent)
+            widths[i] = width(t, along: q, tangent: tangent)
+            hazeWidths[i] = widths[i] * (setup.style == .comet ? 4.5 : 2.6)
+        }
+        // Keep the ribbon from flipping over between neighbouring samples, and smooth its turn.
+        for i in 1..<segments where simd_dot(sides[i], sides[i - 1]) < 0 { sides[i] = -sides[i] }
+        for _ in 0..<2 {
+            var smoothed = sides
+            for i in 1..<(segments - 1) {
+                let v = sides[i - 1] * 0.25 + sides[i] * 0.5 + sides[i + 1] * 0.25
+                if simd_length(v) > 1e-4 { smoothed[i] = simd_normalize(v) }
+            }
+            sides = smoothed
+        }
+        // Lift the ribbon a hair off the canvas while it lies on it.
+        if let canvas {
+            let n = normal
+            for i in 0..<segments where s - length * (1 - Float(i) / Float(segments - 1)) > airTime - 0.05 {
+                _ = canvas
+                centres[i] += n * 0.004
+            }
+        }
+        core?.update(centres: centres, sides: sides, widths: widths)
+        haze?.update(centres: centres.map { $0 - normal * 0.001 }, sides: sides, widths: hazeWidths)
+
+        let tip = centres[segments - 1]
+        head.position = tip
+        let bead = (setup.style == .comet ? 0.045 : 0.028) * (1 - smooth(airTime + skimTime, airTime + skimTime + exitTime * 0.6, s))
+        head.scale = SIMD3(repeating: max(bead, 0.0001) * (1 + 0.15 * sin(s * 30)))
+        sparkle.position = tip
+
+        if s >= airTime, !touchedDown {
+            touchedDown = true
+            onTouch(tip)
+        }
+        // Lay down each group of strokes as the head passes over it.
+        if s >= airTime, s <= airTime + skimTime + 0.05 {
+            let q = min((s - airTime) / skimTime, 1)
+            let reached = (stopLengths.last ?? 0) * q
+            while stopIndex < setup.stops.count, stopLengths[stopIndex] <= reached + 1e-5 {
+                onPaint(setup.stops[stopIndex].strokes)
+                stopIndex += 1
+            }
+        }
+        if s > airTime + skimTime, !landed {
+            while stopIndex < setup.stops.count { onPaint(setup.stops[stopIndex].strokes); stopIndex += 1 }
+            landed = true
+            sparkle.components[ParticleEmitterComponent.self]?.isEmitting = false
+        }
+        if s > totalTime + 0.8 { finished = true }
+    }
+
+    private func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float {
+        let t = min(max((x - a) / (b - a), 0), 1)
+        return t * t * (3 - 2 * t)
+    }
+
+    private func mix(_ a: SIMD3<Float>, _ b: SIMD3<Float>, t: Float) -> SIMD3<Float> { a + (b - a) * t }
+}

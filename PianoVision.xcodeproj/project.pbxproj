@@ -26,6 +26,7 @@
 		6DE133AA473A41A84FC88EF7 /* BrushCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8E1AE7D93A9DDD098CD3998 /* BrushCanvas.swift */; };
 		701E2C0E32DE8FD3220C22B8 /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6884EE54384C57DC31A95CF2 /* Palette.swift */; };
 		83498B653C33825F172F3DFF /* SheetMusicView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 231ABD2802793FEF402332D0 /* SheetMusicView.swift */; };
+		8C792B0FB00548C81F9BD67B /* Ribbon.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7392A63C206835EBE064A35 /* Ribbon.swift */; };
 		91B6F8937124D96E53E9EA49 /* KeyboardTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ED4E35B66997989D30A7145 /* KeyboardTracker.swift */; };
 		946352F31E804DF878FFCA1E /* KeyboardGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0095C1EEF9FE1290D4878808 /* KeyboardGeometry.swift */; };
 		95A678931032935FFBE2F796 /* Ode to Joy.mid in Resources */ = {isa = PBXBuildFile; fileRef = F91F1980FFC58A4E7832DBA4 /* Ode to Joy.mid */; };
@@ -75,6 +76,7 @@
 		D42CFF22E5494552B73BA147 /* VisualMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisualMode.swift; sourceTree = "<group>"; };
 		E0D05CB1E5B5EAE9A5AFED17 /* BLEMIDIManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEMIDIManager.swift; sourceTree = "<group>"; };
 		E6A1DD836825228F9F4719F7 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		E7392A63C206835EBE064A35 /* Ribbon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ribbon.swift; sourceTree = "<group>"; };
 		EFAD512C0D4D82F1BDF448F1 /* PianoVisionApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PianoVisionApp.swift; sourceTree = "<group>"; };
 		F3B6163256610A9E2CF12B29 /* CoreMIDIInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreMIDIInput.swift; sourceTree = "<group>"; };
 		F8E1AE7D93A9DDD098CD3998 /* BrushCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrushCanvas.swift; sourceTree = "<group>"; };
@@ -102,6 +104,7 @@
 				B41D59613C230D668B2B5DF0 /* DarkRoom.swift */,
 				07CF8468C45870AF8CAF61EC /* Effects.swift */,
 				24BFA5BAFF9624C52B2373D2 /* Library.swift */,
+				E7392A63C206835EBE064A35 /* Ribbon.swift */,
 				C21E35F65615F678A195BE89 /* ScoreFollower.swift */,
 				231ABD2802793FEF402332D0 /* SheetMusicView.swift */,
 				AD5EF86DF33D3F895C3A623B /* StrokePlanner.swift */,
@@ -283,6 +286,7 @@
 				052452A43D6886764A6A0B1D /* PaintedSceneMode.swift in Sources */,
 				701E2C0E32DE8FD3220C22B8 /* Palette.swift in Sources */,
 				46575C4FC90F2063D4CE6E4B /* PianoVisionApp.swift in Sources */,
+				8C792B0FB00548C81F9BD67B /* Ribbon.swift in Sources */,
 				6C4AE08435B278CC7D0212A9 /* ScoreFollower.swift in Sources */,
 				83498B653C33825F172F3DFF /* SheetMusicView.swift in Sources */,
 				AA7B5DA05AA4E9E49FD2B245 /* SongMode.swift in Sources */,
