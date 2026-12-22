@@ -185,6 +185,8 @@ final class RibbonFlight {
     private let head = ModelEntity()
     private let sparkle = Entity()
     private var ghost: RibbonMesh?
+    private var paintMaterial = UnlitMaterial()
+    private var tintDone = false
     /// The paintbrush or drop at the head, if this body has one.
     private let tool = Entity()
     private let segments = 64
@@ -234,6 +236,7 @@ final class RibbonFlight {
                              texture: RibbonMesh.paintTexture.map { .init($0) })
         paint.blending = .transparent(opacity: .init(floatLiteral: 1))
         paint.writesDepth = false
+        paintMaterial = paint
         core = RibbonMesh(segments: segments, material: paint)
         var hazeMaterial = UnlitMaterial()
         hazeMaterial.color = .init(tint: setup.glow, texture: RibbonMesh.glowTexture.map { .init($0) })
@@ -464,6 +467,7 @@ final class RibbonFlight {
         s += dt
         let totalTime = airTime + skimTime + exitTime + length
         let (centres, sides, widths, times) = sample(count: segments, span: length)
+        updateTint()
         // The glow belongs to the flight; it's gone by the time the ribbon touches the canvas.
         let hazeWidths = zip(widths, times).map { w, t in
             w * (setup.style == .comet ? 4.5 : 2.6) * (1 - smooth(airTime - 0.45, airTime - 0.1, t))
@@ -561,6 +565,25 @@ final class RibbonFlight {
         tuft.orientation = simd_quatf(angle: .pi, axis: [1, 0, 0])
         for part in [tuft, belly, ferrule, band, handle, end] { brush.addChild(part) }
         return brush
+    }
+
+    /// Leave the key in the column's own glowing colour and settle gently into the paint colour on
+    /// the way up, rather than switching the moment the key is let go.
+    private func updateTint() {
+        guard !tintDone, let core else { return }
+        let x = min(max(s / (airTime * 0.85), 0), 1)
+        let k = 1 - pow(1 - x, 3)
+        let end = setup.body == .ribbon || setup.body == .thread ? setup.colour : setup.paint
+        let start = Effects.bright(setup.glow, 0.55)
+        var r0: CGFloat = 0, g0: CGFloat = 0, b0: CGFloat = 0, a0: CGFloat = 0
+        var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+        start.getRed(&r0, green: &g0, blue: &b0, alpha: &a0)
+        end.getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
+        let t = CGFloat(k)
+        let tint = UIColor(red: r0 + (r1 - r0) * t, green: g0 + (g1 - g0) * t, blue: b0 + (b1 - b0) * t, alpha: 1)
+        paintMaterial.color = .init(tint: tint, texture: RibbonMesh.paintTexture.map { .init($0) })
+        core.entity.model?.materials = [paintMaterial]
+        if x >= 1 { tintDone = true }
     }
 
     private func sample(count: Int, span: Float) -> ([SIMD3<Float>], [SIMD3<Float>], [Float], [Float]) {
