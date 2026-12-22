@@ -138,6 +138,7 @@ final class RibbonMesh {
 final class RibbonFlight {
     struct Setup {
         var style: FlightStyle
+        var accent: Accent
         var colour: UIColor
         var glow: UIColor
         /// World space.
@@ -158,6 +159,7 @@ final class RibbonFlight {
     private let haze: RibbonMesh?
     private let head = ModelEntity()
     private let sparkle = Entity()
+    private var ghost: RibbonMesh?
     private let segments = 64
     private let length: Float          // seconds of path the ribbon covers
     private let climb: Float           // speed out of the pillar, m/s
@@ -211,7 +213,16 @@ final class RibbonFlight {
         head.components.set(BillboardComponent())
         head.scale = SIMD3(repeating: 0.05)
         entity.addChild(head)
-        sparkle.components.set(Effects.trail(setup.glow))
+        if let trail = setup.accent.trail(setup.colour) { sparkle.components.set(trail) }
+        if setup.accent == .ghost {
+            var ghostMaterial = UnlitMaterial()
+            ghostMaterial.color = .init(tint: setup.glow, texture: RibbonMesh.glowTexture.map { .init($0) })
+            ghostMaterial.blending = .transparent(opacity: .init(floatLiteral: 0.45))
+            ghostMaterial.writesDepth = false
+            ghost = RibbonMesh(segments: segments * 2, material: ghostMaterial)
+            if let ghost { entity.addChild(ghost.entity) }
+        }
+        head.isEnabled = setup.accent == .ghost
         entity.addChild(sparkle)
 
         // A brush hand doesn't zigzag: ease the path through the stops (paint still lands on them).
@@ -391,41 +402,16 @@ final class RibbonFlight {
     func update(deltaTime dt: Float) {
         s += dt
         let totalTime = airTime + skimTime + exitTime + length
-        var centres = [SIMD3<Float>](repeating: .zero, count: segments)
-        var sides = centres
-        var widths = [Float](repeating: 0, count: segments)
-        var hazeWidths = widths
-        let tailLimit = -length
-        for i in 0..<segments {
-            let q = Float(i) / Float(segments - 1)
-            let t = max(s - length * (1 - q), tailLimit)
-            let p = position(t)
-            let eps: Float = 0.008
-            var tangent = position(t + eps) - position(t - eps)
-            tangent = simd_length(tangent) > 1e-6 ? simd_normalize(tangent) : [0, 1, 0]
-            centres[i] = p
-            sides[i] = side(t, tangent: tangent)
-            widths[i] = width(t, along: q, tangent: tangent)
-            hazeWidths[i] = widths[i] * (setup.style == .comet ? 4.5 : 2.6)
+        var (centres, sides, widths) = sample(count: segments, span: length)
+        let hazeWidths = widths.map { $0 * (setup.style == .comet ? 4.5 : 2.6) }
+        if let ghost {
+            // The long exposure: a fainter, thinner copy that remembers four times as much of the path.
+            let (g, gs, gw) = sample(count: segments * 2, span: length * 4)
+            ghost.update(centres: g.map { $0 - normal * 0.002 }, sides: gs, widths: gw.map { $0 * 0.7 })
+            let fadeStart = airTime + skimTime
+            ghost.entity.components.set(OpacityComponent(opacity: 1 - smooth(fadeStart, fadeStart + 1.6, s)))
         }
-        // Keep the ribbon from flipping over between neighbouring samples, and smooth its turn.
-        for i in 1..<segments where simd_dot(sides[i], sides[i - 1]) < 0 { sides[i] = -sides[i] }
-        for _ in 0..<2 {
-            var smoothed = sides
-            for i in 1..<(segments - 1) {
-                let v = sides[i - 1] * 0.25 + sides[i] * 0.5 + sides[i + 1] * 0.25
-                if simd_length(v) > 1e-4 { smoothed[i] = simd_normalize(v) }
-            }
-            sides = smoothed
-        }
-        // Lift the ribbon a hair off the canvas while it lies on it.
-        if let canvas {
-            let n = normal
-            for i in 0..<segments where s - length * (1 - Float(i) / Float(segments - 1)) > airTime - 0.05 {
-                _ = canvas
-                centres[i] += n * 0.004
-            }
-        }
+        _ = totalTime
         core?.update(centres: centres, sides: sides, widths: widths)
         haze?.update(centres: centres.map { $0 - normal * 0.001 }, sides: sides, widths: hazeWidths)
 
@@ -453,7 +439,39 @@ final class RibbonFlight {
             landed = true
             sparkle.components[ParticleEmitterComponent.self]?.isEmitting = false
         }
-        if s > totalTime + 0.8 { finished = true }
+        if s > totalTime + (ghost == nil ? 0.8 : 1.8) { finished = true }
+    }
+
+    private func sample(count: Int, span: Float) -> ([SIMD3<Float>], [SIMD3<Float>], [Float]) {
+        var centres = [SIMD3<Float>](repeating: .zero, count: count)
+        var sides = centres
+        var widths = [Float](repeating: 0, count: count)
+        for i in 0..<count {
+            let q = Float(i) / Float(count - 1)
+            let t = max(s - span * (1 - q), -length)
+            let eps: Float = 0.008
+            var tangent = position(t + eps) - position(t - eps)
+            tangent = simd_length(tangent) > 1e-6 ? simd_normalize(tangent) : [0, 1, 0]
+            centres[i] = position(t)
+            sides[i] = side(t, tangent: tangent)
+            widths[i] = width(t, along: q, tangent: tangent)
+        }
+        // Keep the ribbon from flipping over between neighbouring samples, and smooth its turn.
+        for i in 1..<count where simd_dot(sides[i], sides[i - 1]) < 0 { sides[i] = -sides[i] }
+        for _ in 0..<2 {
+            var smoothed = sides
+            for i in 1..<(count - 1) {
+                let v = sides[i - 1] * 0.25 + sides[i] * 0.5 + sides[i + 1] * 0.25
+                if simd_length(v) > 1e-4 { smoothed[i] = simd_normalize(v) }
+            }
+            sides = smoothed
+        }
+        // Lift it a hair off the canvas while it lies on it.
+        let n = normal
+        for i in 0..<count where s - span * (1 - Float(i) / Float(count - 1)) > airTime - 0.05 {
+            centres[i] += n * 0.004
+        }
+        return (centres, sides, widths)
     }
 
     private func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float {

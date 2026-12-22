@@ -228,3 +228,104 @@ enum Effects {
         return try? TextureResource.generate(from: image, options: .init(semantic: .color))
     }
 }
+
+/// What's left in the air around the notes, in place of sparkles.
+enum Accent: String, CaseIterable, Identifiable, Sendable {
+    /// Flecks of wet paint flicked off the ribbon, falling as real paint would.
+    case droplets
+    /// Pigment blooming into the air like ink dropped in water.
+    case mist
+    /// No particles: the ribbon leaves a long, slowly fading afterimage, like a long-exposure photo of light.
+    case ghost
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .droplets: "Droplets"
+        case .mist: "Ink mist"
+        case .ghost: "Afterimage"
+        }
+    }
+
+    /// Follows the ribbon's head.
+    @MainActor func trail(_ paint: UIColor) -> ParticleEmitterComponent? {
+        switch self {
+        case .droplets:
+            var e = ParticleEmitterComponent()
+            e.emitterShape = .sphere
+            e.emitterShapeSize = [0.008, 0.008, 0.008]
+            e.speed = 0.05
+            e.speedVariation = 0.04
+            e.particlesInheritTransform = false
+            e.mainEmitter.birthRate = 45
+            e.mainEmitter.lifeSpan = 1.1
+            e.mainEmitter.lifeSpanVariation = 0.3
+            e.mainEmitter.spreadingAngle = .pi
+            e.mainEmitter.size = 0.0028
+            e.mainEmitter.sizeVariation = 0.0016
+            e.mainEmitter.sizeMultiplierAtEndOfLifespan = 0.7
+            e.mainEmitter.acceleration = [0, -1.4, 0]
+            e.mainEmitter.blendMode = .alpha
+            e.mainEmitter.opacityCurve = .linearFadeOut
+            e.mainEmitter.color = .evolving(start: .single(paint), end: .single(paint.withAlphaComponent(0.6)))
+            return e
+        case .mist:
+            var e = ParticleEmitterComponent()
+            e.emitterShape = .sphere
+            e.emitterShapeSize = [0.01, 0.01, 0.01]
+            e.speed = 0.012
+            e.speedVariation = 0.01
+            e.particlesInheritTransform = false
+            e.mainEmitter.birthRate = 55
+            e.mainEmitter.lifeSpan = 2.2
+            e.mainEmitter.lifeSpanVariation = 0.6
+            e.mainEmitter.spreadingAngle = .pi
+            e.mainEmitter.size = 0.012
+            e.mainEmitter.sizeVariation = 0.006
+            e.mainEmitter.sizeMultiplierAtEndOfLifespan = 4.5
+            e.mainEmitter.acceleration = [0, 0.015, 0]
+            e.mainEmitter.noiseStrength = 0.02
+            e.mainEmitter.noiseScale = 1.5
+            e.mainEmitter.blendMode = .alpha
+            e.mainEmitter.opacityCurve = .gradualFadeInOut
+            e.mainEmitter.color = .evolving(start: .single(paint.withAlphaComponent(0.16)), end: .single(paint.withAlphaComponent(0)))
+            return e
+        case .ghost:
+            return nil
+        }
+    }
+
+    /// Rising off a held key.
+    @MainActor func held(_ paint: UIColor, width: Float) -> ParticleEmitterComponent? {
+        guard self == .mist else { return nil }
+        var e = trail(paint)!
+        e.emitterShape = .box
+        e.emitterShapeSize = [width, 0.002, width]
+        e.emissionDirection = [0, 1, 0]
+        e.speed = 0.04
+        e.mainEmitter.birthRate = 14
+        e.mainEmitter.spreadingAngle = 0.4
+        return e
+    }
+
+    /// Where the ribbon first touches the canvas.
+    @MainActor func landing(_ paint: UIColor) -> ParticleEmitterComponent? {
+        switch self {
+        case .droplets:
+            var e = Effects.splash(paint)
+            e.burstCount = 26
+            e.mainEmitter.size = 0.003
+            return e
+        case .mist:
+            var e = trail(paint)!
+            e.isEmitting = false
+            e.burstCount = 18
+            e.emissionDirection = [0, 0, 1]
+            e.speed = 0.05
+            e.mainEmitter.color = .evolving(start: .single(paint.withAlphaComponent(0.22)), end: .single(paint.withAlphaComponent(0)))
+            return e
+        case .ghost:
+            return nil
+        }
+    }
+}

@@ -54,6 +54,10 @@ final class ApresStage {
     @ObservationIgnored private var rising: [UInt8: RisingNote] = [:]
     @ObservationIgnored private var fading: [RisingNote] = []
     @ObservationIgnored private var flights: [RibbonFlight] = []
+    /// What notes leave in the air.
+    var accent: Accent = Accent(rawValue: UserDefaults.standard.string(forKey: "Accent") ?? "") ?? .ghost {
+        didSet { UserDefaults.standard.set(accent.rawValue, forKey: "Accent") }
+    }
     /// How notes travel to the canvas.
     var flightStyle: FlightStyle = FlightStyle(rawValue: UserDefaults.standard.string(forKey: "FlightStyle") ?? "") ?? .ribbon {
         didSet { UserDefaults.standard.set(flightStyle.rawValue, forKey: "FlightStyle") }
@@ -183,19 +187,13 @@ final class ApresStage {
 
         guard correct else { return }
         let width = geometry.keyWidth(note)
-        let sparks = Entity()
-        sparks.components.set(Effects.keySparks(colour, width: width * 0.7))
-        rise.entity.addChild(sparks)
-        rise.sparks = sparks
-        // A burst off the key as it goes down, bigger when you play harder.
-        let burst = Entity()
-        var emitter = Effects.strikeBurst(colour)
-        emitter.burstCount = Int(30 + 70 * strength)
-        burst.components.set(emitter)
-        burst.position = keyboardEntity.convert(position: geometry.keyTop(note) + [0, 0.004, -geometry.whiteKeyDepth * 0.15], to: nil)
-        root.addChild(burst)
-        burst.components[ParticleEmitterComponent.self]?.burst()
-        transients.append((burst, now + 1.5))
+        if let held = accent.held(Effects.bright(paint ?? colour, 0.1), width: width * 0.7) {
+            let sparks = Entity()
+            sparks.components.set(held)
+            rise.entity.addChild(sparks)
+            rise.sparks = sparks
+        }
+        _ = strength
     }
 
     func noteOff(_ note: UInt8) {
@@ -279,7 +277,7 @@ final class ApresStage {
         let meanWidth = strokes.isEmpty ? 6 : strokes.map(\.width).reduce(0, +) / Float(strokes.count)
         let strokeWidth = min(max(meanWidth / plan.size.x * canvasSize.x * 1.6, 0.006), 0.03)
 
-        let setup = RibbonFlight.Setup(style: flightStyle, colour: Effects.bright(note.colour, darkRoom ? 0.18 : 0.05), glow: Effects.glowColour(note.colour),
+        let setup = RibbonFlight.Setup(style: flightStyle, accent: accent, colour: Effects.bright(note.colour, darkRoom ? 0.18 : 0.05), glow: Effects.glowColour(note.colour),
                                        pillarBase: base, pillarTop: top, keyRight: right, keyWidth: width,
                                        stops: stops, strokeWidth: strokeWidth)
         let flight = RibbonFlight(scoreIndex: scoreIndex, paints: paints, setup: setup, canvas: canvasRoot,
@@ -353,15 +351,12 @@ final class ApresStage {
     }
 
     private func touchDown(at world: SIMD3<Float>, colour: UIColor) {
+        guard let landing = accent.landing(colour) else { return }
         let splash = Entity()
         splash.position = canvasRoot.convert(position: world, from: nil) + [0, 0, 0.01]
-        splash.components.set(Effects.splash(colour))
-        let flash = Entity()
-        flash.components.set(Effects.landingFlash(Effects.glowColour(colour)))
-        splash.addChild(flash)
+        splash.components.set(landing)
         canvasRoot.addChild(splash)
         splash.components[ParticleEmitterComponent.self]?.burst()
-        flash.components[ParticleEmitterComponent.self]?.burst()
         transients.append((splash, now + 1.6))
     }
 
