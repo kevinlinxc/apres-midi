@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Pick a painting, pick a piece, press Play.
+/// Pick a mode, then what to play in it.
 struct ApresHomeView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
@@ -9,7 +9,8 @@ struct ApresHomeView: View {
     @State private var showingSetup = false
 
     var body: some View {
-        @Bindable var stage = appModel.stage
+        @Bindable var appModel = appModel
+        let stage = appModel.stage
         let busy = stage.phase == .playing || stage.phase == .loading
 
         NavigationStack {
@@ -20,24 +21,44 @@ struct ApresHomeView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.top, 8)
 
-                    carousel("Painting") {
-                        ForEach(ApresPainting.all) { painting in
-                            PaintingCard(painting: painting, selected: stage.painting == painting) {
-                                stage.painting = painting
+                    Picker("Mode", selection: $appModel.experience) {
+                        ForEach(AppModel.Experience.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(maxWidth: 520)
+                    .frame(maxWidth: .infinity)
+                    .disabled(busy || appModel.playalong.isActive)
+
+                    switch appModel.experience {
+                    case .painting:
+                        HomeCarousel("Painting") {
+                            ForEach(ApresPainting.all) { painting in
+                                PaintingCard(painting: painting, selected: stage.painting == painting) {
+                                    stage.painting = painting
+                                }
                             }
                         }
-                    }
-                    .disabled(busy)
-
-                    carousel("Music") {
-                        ForEach(ApresSong.all) { song in
-                            SongCard(song: song, selected: stage.song == song) { stage.song = song }
+                        .disabled(busy)
+                        pieces(stage)
+                            .disabled(busy)
+                        controls(stage)
+                            .frame(maxWidth: .infinity)
+                    case .playalong:
+                        PlayalongHome { song in Task { await playAlong(song) } }
+                    case .practice:
+                        pieces(stage)
+                        Button {
+                            openWindow(id: PracticeView.windowID)
+                            dismissWindow(id: "home")
+                        } label: {
+                            Label("Open sheet music", systemImage: "book.pages")
+                                .font(.title2.weight(.semibold))
+                                .padding(.horizontal, 36).padding(.vertical, 10)
                         }
-                    }
-                    .disabled(busy)
-
-                    controls(stage)
+                        .buttonStyle(.borderedProminent)
                         .frame(maxWidth: .infinity)
+                    }
                 }
                 .padding(.horizontal, 44)
                 .padding(.bottom, 36)
@@ -68,13 +89,12 @@ struct ApresHomeView: View {
         }
     }
 
-    private func carousel(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(title).font(.title3.weight(.semibold)).foregroundStyle(.secondary)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 22) { content() }.padding(.vertical, 10).padding(.horizontal, 4)
+    private func pieces(_ stage: ApresStage) -> some View {
+        HomeCarousel("Music") {
+            ForEach(ApresSong.all) { song in
+                HomeCard(title: song.title, subtitle: song.subtitle, image: song.lastBar == nil ? "music.note" : "music.note.list",
+                         selected: stage.song == song) { stage.song = song }
             }
-            .scrollClipDisabled()
         }
     }
 
@@ -115,10 +135,6 @@ struct ApresHomeView: View {
                         .padding(.horizontal, 36).padding(.vertical, 10)
                 }
                 .buttonStyle(.borderedProminent)
-                Button("Practice: just the sheet music", systemImage: "book.pages") {
-                    openWindow(id: PracticeView.windowID)
-                    dismissWindow(id: "home")
-                }
                 if let error = stage.loadError { Text(error).foregroundStyle(.red).font(.callout) }
             case .loading:
                 ProgressView()
@@ -172,16 +188,24 @@ struct ApresHomeView: View {
         if args.contains("-hidewindow") { dismissWindow(id: "home") }
     }
 
+    private func openVisuals() async -> Bool {
+        if appModel.immersiveState == .open { return true }
+        appModel.immersiveState = .opening
+        if case .opened = await openImmersiveSpace(id: AppModel.immersiveSpaceID) { return true }
+        appModel.immersiveState = .closed
+        return false
+    }
+
+    private func playAlong(_ song: Song) async {
+        guard await openVisuals() else { return }
+        appModel.stage.canvasRoot.isEnabled = false   // a finished painting stays up otherwise
+        appModel.playalong.open(song)
+        openWindow(id: PlayalongPill.windowID)
+        dismissWindow(id: "home")
+    }
+
     private func play() async {
-        if appModel.immersiveState != .open {
-            appModel.immersiveState = .opening
-            switch await openImmersiveSpace(id: AppModel.immersiveSpaceID) {
-            case .opened: break
-            default:
-                appModel.immersiveState = .closed
-                return
-            }
-        }
+        guard await openVisuals() else { return }
         await appModel.stage.start()
         // Step aside for the painting: collapse into the pill on the left.
         if appModel.stage.phase == .playing {
@@ -229,21 +253,44 @@ private struct PaintingCard: View {
     }
 }
 
-private struct SongCard: View {
-    let song: ApresSong
+/// A titled row of cards to pick from.
+struct HomeCarousel<Content: View>: View {
+    let title: String
+    let content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title).font(.title3.weight(.semibold)).foregroundStyle(.secondary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 22) { content }.padding(.vertical, 10).padding(.horizontal, 4)
+            }
+            .scrollClipDisabled()
+        }
+    }
+}
+
+struct HomeCard: View {
+    let title: String
+    let subtitle: String
+    let image: String
     let selected: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 16) {
-                Image(systemName: song.lastBar == nil ? "music.note" : "music.note.list")
+                Image(systemName: image)
                     .font(.title)
                     .frame(width: 56, height: 56)
                     .background(.white.opacity(selected ? 0.25 : 0.1), in: .circle)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(song.title).font(.headline)
-                    Text(song.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                    Text(title).font(.headline).lineLimit(2)
+                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Spacer(minLength: 0)
             }

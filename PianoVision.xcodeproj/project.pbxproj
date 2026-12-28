@@ -20,6 +20,13 @@
 		46575C4FC90F2063D4CE6E4B /* PianoVisionApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFAD512C0D4D82F1BDF448F1 /* PianoVisionApp.swift */; };
 		4723CC8B1C8BB7C31CF97700 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6A1DD836825228F9F4719F7 /* AppModel.swift */; };
 		48A4714CFEF8FCA4408A654E /* ApresStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BE25EDAF5EB4574CA5B27C2 /* ApresStage.swift */; };
+		81FA746CEB2D928823336E4F /* PlayalongEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = EACC5829302EDFC7428DC3F6 /* PlayalongEngine.swift */; };
+		74DF71B4CF224A88D307B2B4 /* PlayalongStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CF4435A87FEB5DAE65A37AA /* PlayalongStage.swift */; };
+		53810D6DF8252EB0980E22CA /* PlayalongViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA35279907F831C58599499F /* PlayalongViews.swift */; };
+		3983DD14C0068B14F6161F1F /* SongStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60DD90351E6944F157D57C2C /* SongStore.swift */; };
+		617A74259E23EF73A6DB4FF4 /* TakeRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08A186F5EC8EB549F35F68A7 /* TakeRecorder.swift */; };
+		83123523BAAD6301646E833F /* Arabesque No. 1.mid in Resources */ = {isa = PBXBuildFile; fileRef = 7BC5D0F83AB419E6CD7E0346 /* Arabesque No. 1.mid */; };
+		D53D5E7AA6AE44A984534DE3 /* Clair de Lune.mid in Resources */ = {isa = PBXBuildFile; fileRef = 727ECFFEB35640DA55F4DF7C /* Clair de Lune.mid */; };
 		496B754B958D383DD52611CE /* WaterfallMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = D37285DC768F5712E6AC90AB /* WaterfallMode.swift */; };
 		6BBFEF10336EDA9148FB3CA0 /* StrokePlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5EF86DF33D3F895C3A623B /* StrokePlanner.swift */; };
 		6C4AE08435B278CC7D0212A9 /* ScoreFollower.swift in Sources */ = {isa = PBXBuildFile; fileRef = C21E35F65615F678A195BE89 /* ScoreFollower.swift */; };
@@ -49,6 +56,13 @@
 		0751F64672823A0CC613A79C /* BLEMIDIParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEMIDIParser.swift; sourceTree = "<group>"; };
 		07CF8468C45870AF8CAF61EC /* Effects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Effects.swift; sourceTree = "<group>"; };
 		0BE25EDAF5EB4574CA5B27C2 /* ApresStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApresStage.swift; sourceTree = "<group>"; };
+		EACC5829302EDFC7428DC3F6 /* PlayalongEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayalongEngine.swift; sourceTree = "<group>"; };
+		3CF4435A87FEB5DAE65A37AA /* PlayalongStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayalongStage.swift; sourceTree = "<group>"; };
+		AA35279907F831C58599499F /* PlayalongViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayalongViews.swift; sourceTree = "<group>"; };
+		60DD90351E6944F157D57C2C /* SongStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongStore.swift; sourceTree = "<group>"; };
+		08A186F5EC8EB549F35F68A7 /* TakeRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakeRecorder.swift; sourceTree = "<group>"; };
+		7BC5D0F83AB419E6CD7E0346 /* Arabesque No. 1.mid */ = {isa = PBXFileReference; lastKnownFileType = audio.midi; path = "Arabesque No. 1.mid"; sourceTree = "<group>"; };
+		727ECFFEB35640DA55F4DF7C /* Clair de Lune.mid */ = {isa = PBXFileReference; lastKnownFileType = audio.midi; path = "Clair de Lune.mid"; sourceTree = "<group>"; };
 		16B93513E10BCE1D1A511B8A /* MIDIFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MIDIFile.swift; sourceTree = "<group>"; };
 		1920E11A8688A6096E0BC7C3 /* DemoPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoPlayer.swift; sourceTree = "<group>"; };
 		1CB86626BDFDC9F4D995FFC0 /* PianoVision.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PianoVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -93,6 +107,18 @@
 				72B9EB31EBEAFCC0541280D9 /* KeyGuides.swift */,
 			);
 			path = Keyboard;
+			sourceTree = "<group>";
+		};
+		20C7A6A111596BEE1DAB411D /* Playalong */ = {
+			isa = PBXGroup;
+			children = (
+				EACC5829302EDFC7428DC3F6 /* PlayalongEngine.swift */,
+				3CF4435A87FEB5DAE65A37AA /* PlayalongStage.swift */,
+				AA35279907F831C58599499F /* PlayalongViews.swift */,
+				60DD90351E6944F157D57C2C /* SongStore.swift */,
+				08A186F5EC8EB549F35F68A7 /* TakeRecorder.swift */,
+			);
+			path = Playalong;
 			sourceTree = "<group>";
 		};
 		3CB6E5543057D818E1A59CF3 /* Apres */ = {
@@ -164,6 +190,7 @@
 			children = (
 				6BDE480E779FE2C63B0A6BE0 /* App */,
 				3CB6E5543057D818E1A59CF3 /* Apres */,
+				20C7A6A111596BEE1DAB411D /* Playalong */,
 				0330FF91EE2A780427CEBBB0 /* Keyboard */,
 				78FF108CF93CA13E4EC12056 /* MIDI */,
 				45A42968150DA58F85332220 /* Modes */,
@@ -185,6 +212,8 @@
 			children = (
 				B3CBDA8CD33D5CAE5CAFB562 /* Keyboard Sweep.mid */,
 				F91F1980FFC58A4E7832DBA4 /* Ode to Joy.mid */,
+				7BC5D0F83AB419E6CD7E0346 /* Arabesque No. 1.mid */,
+				727ECFFEB35640DA55F4DF7C /* Clair de Lune.mid */,
 				720E11A4EE656303CC162723 /* Twinkle Twinkle.mid */,
 			);
 			path = Songs;
@@ -252,6 +281,8 @@
 				ABE096916032BFD0EAD0AFA6 /* ApresData in Resources */,
 				F765144E9F30F8FC9A2DFC96 /* Keyboard Sweep.mid in Resources */,
 				95A678931032935FFBE2F796 /* Ode to Joy.mid in Resources */,
+				83123523BAAD6301646E833F /* Arabesque No. 1.mid in Resources */,
+				D53D5E7AA6AE44A984534DE3 /* Clair de Lune.mid in Resources */,
 				9DCE94CB001B97E5B78A1259 /* Twinkle Twinkle.mid in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -266,6 +297,11 @@
 				4723CC8B1C8BB7C31CF97700 /* AppModel.swift in Sources */,
 				378CC229CDC0234D636E073C /* ApresHomeView.swift in Sources */,
 				48A4714CFEF8FCA4408A654E /* ApresStage.swift in Sources */,
+				81FA746CEB2D928823336E4F /* PlayalongEngine.swift in Sources */,
+				74DF71B4CF224A88D307B2B4 /* PlayalongStage.swift in Sources */,
+				53810D6DF8252EB0980E22CA /* PlayalongViews.swift in Sources */,
+				3983DD14C0068B14F6161F1F /* SongStore.swift in Sources */,
+				617A74259E23EF73A6DB4FF4 /* TakeRecorder.swift in Sources */,
 				37EEF4A4E2448FC82396A6EB /* AutoCalibrator.swift in Sources */,
 				E08DAB993F6C7628648799A3 /* BLEMIDIManager.swift in Sources */,
 				27385F9ABFC2C0111D1FF23C /* BLEMIDIParser.swift in Sources */,

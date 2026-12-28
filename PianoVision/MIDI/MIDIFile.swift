@@ -10,11 +10,25 @@ struct SongNote: Hashable, Sendable {
     var end: Double { start + duration }
 }
 
+struct TimeSignature: Hashable, Sendable {
+    var numerator = 4
+    /// 2 = quarter notes, 3 = eighths, as MIDI files store it.
+    var denominatorPower = 2
+    var quartersPerBar: Double { Double(numerator) * 4 / pow(2, Double(denominatorPower)) }
+}
+
 struct Song: Identifiable, Hashable, Sendable {
     let id = UUID()
     let title: String
     let notes: [SongNote]           // sorted by start
     let trackCount: Int
+    /// The tempo that covers most of the song: what "original tempo" means when it changes along the way.
+    var mainBPM: Double = 120
+    /// The tempo at the very start.
+    var initialBPM: Double = 120
+    var timeSignature = TimeSignature()
+    /// Set for songs you imported (they live in the app's Documents folder).
+    var importedURL: URL?
     var length: Double { notes.map(\.end).max() ?? 0 }
 }
 
@@ -30,7 +44,7 @@ enum MIDIFileError: Error, LocalizedError {
     }
 }
 
-/// Minimal Standard MIDI File (format 0/1) reader: notes plus the tempo map.
+/// Minimal Standard MIDI File (format 0/1) reader: notes plus the tempo map. Drums are left out.
 enum MIDIFileParser {
     static func load(url: URL) throws -> Song {
         let secured = url.startAccessingSecurityScopedResource()
@@ -52,6 +66,7 @@ enum MIDIFileParser {
 
         struct RawNote { let note: UInt8; let velocity: UInt8; let startTick: Int; let endTick: Int; let track: Int }
         var tempoChanges: [(tick: Int, microsPerQuarter: Double)] = [(0, 500_000)]
+        var timeSignature: TimeSignature?
         var rawNotes: [RawNote] = []
         var tracksWithNotes = Set<Int>()
 
@@ -77,7 +92,10 @@ enum MIDIFileParser {
                     let payload = try track.take(length)
                     if type == 0x51, payload.count == 3 {
                         let micros = Double(Int(payload[0]) << 16 | Int(payload[1]) << 8 | Int(payload[2]))
-                        tempoChanges.append((tick, micros))
+                        if micros > 0 { tempoChanges.append((tick, micros)) }
+                    }
+                    if type == 0x58, payload.count >= 2, payload[0] > 0, payload[1] <= 6, timeSignature == nil {
+                        timeSignature = TimeSignature(numerator: Int(payload[0]), denominatorPower: Int(payload[1]))
                     }
                     if type == 0x2F { track = ByteReader(bytes: []) }
                 case 0xF0, 0xF7:
@@ -88,6 +106,7 @@ enum MIDIFileParser {
                     let d1 = try track.byte()
                     var d2: UInt8 = 0
                     if MIDIEvent.dataLength(for: status) > 1 { d2 = try track.byte() }
+                    guard status & 0x0F != 9 else { continue }   // channel 10 is drums, not keys
                     let key = UInt16(status & 0x0F) << 8 | UInt16(d1)
                     switch MIDIEvent.decode(status: status, data1: d1, data2: d2) {
                     case let .noteOn(note, velocity):
@@ -110,7 +129,9 @@ enum MIDIFileParser {
         }
 
         // Build a tick -> seconds converter from the tempo map.
-        let tempo = tempoChanges.sorted { $0.tick < $1.tick }
+        // (A stable sort: when several land on the same tick, the last one in the file wins.)
+        let tempo = tempoChanges.enumerated()
+            .sorted { ($0.element.tick, $0.offset) < ($1.element.tick, $1.offset) }.map(\.element)
         func seconds(_ tick: Int) -> Double {
             var time = 0.0
             var lastTick = 0
@@ -132,7 +153,18 @@ enum MIDIFileParser {
         }
         .sorted { ($0.start, $0.note) < ($1.start, $1.note) }
 
-        return Song(title: title, notes: notes, trackCount: max(orderedTracks.count, 1))
+        // Seconds spent at each tempo (to the nearest BPM), up to the last note.
+        let lastTick = rawNotes.map(\.endTick).max() ?? 0
+        var secondsAtTempo: [Double: Double] = [:]
+        for (index, change) in tempo.enumerated() where change.tick < lastTick {
+            let end = index + 1 < tempo.count ? min(tempo[index + 1].tick, lastTick) : lastTick
+            secondsAtTempo[(60_000_000 / change.microsPerQuarter).rounded(), default: 0] += seconds(end) - seconds(change.tick)
+        }
+        let initial = 60_000_000 / (tempo.last { $0.tick == 0 }?.microsPerQuarter ?? 500_000)
+        let main = secondsAtTempo.max { ($0.value, $0.key) < ($1.value, $1.key) }?.key ?? initial
+
+        return Song(title: title, notes: notes, trackCount: max(orderedTracks.count, 1),
+                    mainBPM: main, initialBPM: initial, timeSignature: timeSignature ?? TimeSignature())
     }
 }
 

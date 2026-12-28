@@ -15,6 +15,17 @@ final class AppModel {
     let tracker = KeyboardTracker()
     let demo = DemoPlayer()
     let stage = ApresStage()
+    let songStore = SongStore()
+    let playalong: PlayalongStage
+
+    /// The app's three modes, picked at the top of the home screen.
+    enum Experience: String, CaseIterable, Identifiable {
+        case painting = "Painting", playalong = "Playalong", practice = "Practice"
+        var id: Self { self }
+    }
+    var experience = Experience(rawValue: UserDefaults.standard.string(forKey: "Experience") ?? "") ?? .painting {
+        didSet { UserDefaults.standard.set(experience.rawValue, forKey: "Experience") }
+    }
 
     var immersiveState: ImmersiveState = .closed
     var showKeyGuides = true
@@ -33,11 +44,14 @@ final class AppModel {
     @ObservationIgnored var updateSubscription: EventSubscription?
 
     init() {
+        playalong = PlayalongStage(store: songStore)
         sceneRoot.addChild(keyboardEntity)
         sceneRoot.addChild(cursorRoot)
         keyboardEntity.addChild(guides.root)
         keyboardEntity.addChild(stage.dark.piano)
         keyboardEntity.addChild(stage.notesLayer)
+        keyboardEntity.addChild(playalong.root)
+        playalong.geometry = tracker.geometry
         sceneRoot.addChild(stage.root)
         stage.keyboardEntity = keyboardEntity
         stage.geometry = tracker.geometry
@@ -50,7 +64,7 @@ final class AppModel {
         bluetooth.onEvent = { [weak self] event in self?.handle(event) }
         coreMIDI.start()
         bluetooth.start()
-        loadBundledSongs()
+        loadSongs()
     }
 
     // MARK: Modes
@@ -75,15 +89,23 @@ final class AppModel {
             // The same piano can arrive via both CoreMIDI and direct Bluetooth; drop duplicates.
             guard heldNotes.insert(note).inserted else { return }
             tracker.noteOn(note)
-            stage.noteOn(note, velocity: velocity)
+            if playalong.isActive {
+                playalong.noteOn(note, velocity: velocity)
+                stage.dark.press(note, colour: UIColor(white: 0.75, alpha: 1))
+            } else {
+                stage.noteOn(note, velocity: velocity)
+            }
         case let .noteOff(note):
             guard heldNotes.remove(note) != nil else { return }
+            playalong.noteOff(note)
             stage.noteOff(note)
         case let .controlChange(controller, value) where controller == MIDIEvent.sustainController:
+            playalong.pedal(controller, value: value)
             let down = value >= 64
             guard down != sustainDown else { return }
             sustainDown = down
-        case .controlChange:
+        case let .controlChange(controller, value):
+            playalong.pedal(controller, value: value)
             return
         }
         lastEventText = event.description
@@ -117,19 +139,28 @@ final class AppModel {
     // MARK: Songs
 
     func importSong(from url: URL) throws {
-        let song = try MIDIFileParser.load(url: url)
-        context.songs.append(song)
+        let song = try songStore.importSong(from: url)
+        context.songs.removeAll { $0.importedURL == song.importedURL }
+        context.songs.insert(song, at: 0)
         context.selectedSongID = song.id
     }
 
-    private func loadBundledSongs() {
+    func removeSong(_ song: Song) {
+        songStore.remove(song)
+        guard songStore.error == nil else { return }
+        context.songs.removeAll { $0.id == song.id }
+    }
+
+    private func loadSongs() {
+        defer { context.selectedSongID = context.songs.first?.id }
+        context.songs = songStore.importedSongs()
         guard let resources = Bundle.main.resourceURL,
               let enumerator = FileManager.default.enumerator(at: resources, includingPropertiesForKeys: nil) else { return }
         for case let url as URL in enumerator where ["mid", "midi"].contains(url.pathExtension.lowercased()) {
             if let song = try? MIDIFileParser.load(url: url) { context.songs.append(song) }
         }
-        context.songs.sort { $0.title < $1.title }
-        context.selectedSongID = context.songs.first?.id
+        // Your own first.
+        context.songs.sort { ($0.importedURL == nil ? 1 : 0, $0.title) < ($1.importedURL == nil ? 1 : 0, $1.title) }
     }
 
     // MARK: Per-frame
@@ -139,6 +170,7 @@ final class AppModel {
         if context.geometry != tracker.geometry {
             context.geometry = tracker.geometry
             stage.geometry = tracker.geometry
+            playalong.geometry = tracker.geometry
             guides.rebuild(for: tracker.geometry)
             stage.dark.rebuild(for: tracker.geometry)
         }
@@ -147,6 +179,7 @@ final class AppModel {
         guides.root.isEnabled = tracker.isCalibrating || ((showKeyGuides || !tracker.isCalibrated) && !stage.darkRoom)
         updateCursors()
         stage.update(deltaTime: deltaTime, time: now)
+        playalong.update(time: now)
     }
 
     /// Draw every model behind flat UI regardless of depth, so the sheet music (and windows) are

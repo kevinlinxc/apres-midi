@@ -43,6 +43,7 @@ struct ImmersiveView: View {
             await appModel.tracker.start()
         }
         .onDisappear {
+            appModel.playalong.pause()
             appModel.tracker.stop()
             appModel.updateSubscription?.cancel()
             appModel.updateSubscription = nil
