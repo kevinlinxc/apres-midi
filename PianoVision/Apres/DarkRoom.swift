@@ -39,10 +39,20 @@ final class DarkRoom {
         piano.children.removeAll()
         keys.removeAll(); glows.removeAll()
 
-        let whiteMaterial = UnlitMaterial(color: UIColor(white: 0.07, alpha: 1))
-        let blackMaterial = UnlitMaterial(color: UIColor(white: 0.0, alpha: 1))
+        // Moonlit keys: dim enough to keep the room dark, light enough that every key reads
+        // against the black gaps and black keys, so you can see where to put your fingers.
+        let whiteMaterial = UnlitMaterial(color: UIColor(red: 0.40, green: 0.41, blue: 0.47, alpha: 1))
+        let blackMaterial = UnlitMaterial(color: UIColor(white: 0.015, alpha: 1))
         var edge = UnlitMaterial(color: UIColor(white: 1, alpha: 1))
-        edge.blending = .transparent(opacity: 0.16)
+        edge.blending = .transparent(opacity: 0.45)
+        var blackEdge = UnlitMaterial(color: UIColor(red: 0.7, green: 0.75, blue: 0.9, alpha: 1))
+        blackEdge.blending = .transparent(opacity: 0.4)
+        // A small warm dot on every C (brighter on middle C) to find your place by.
+        let marker = MeshResource.generateCylinder(height: 0.0006, radius: 1)
+        var cMaterial = UnlitMaterial(color: UIColor(red: 1, green: 0.78, blue: 0.45, alpha: 1))
+        cMaterial.blending = .transparent(opacity: 0.55)
+        var middleCMaterial = UnlitMaterial(color: UIColor(red: 1, green: 0.84, blue: 0.55, alpha: 1))
+        middleCMaterial.blending = .transparent(opacity: 0.95)
         let glowPlane = MeshResource.generatePlane(width: 1, depth: 1)
 
         for note in KeyboardGeometry.noteRange {
@@ -54,9 +64,17 @@ final class DarkRoom {
                                   materials: [isBlack ? blackMaterial : whiteMaterial])
             key.position = [geometry.x(note), geometry.surfaceY(note) - height / 2, geometry.centerZ(note)]
             // A faint line along each key's front edge, so the keys read in the dark.
-            let line = ModelEntity(mesh: .generateBox(width: width * 0.96, height: 0.0008, depth: 0.0012), materials: [edge])
+            let line = ModelEntity(mesh: .generateBox(width: width * 0.96, height: 0.0008, depth: 0.0012),
+                                   materials: [isBlack ? blackEdge : edge])
             line.position = [0, height / 2 + 0.0004, depth / 2 - 0.001]
             key.addChild(line)
+            if note % 12 == 0 {
+                let dot = ModelEntity(mesh: marker, materials: [note == 60 ? middleCMaterial : cMaterial])
+                let radius = width * (note == 60 ? 0.22 : 0.16)
+                dot.scale = [radius, 1, radius]
+                dot.position = [0, height / 2 + 0.0004, depth / 2 - width * 0.6]
+                key.addChild(dot)
+            }
             // The key's top, which lights up in the note's colour while you hold it.
             let glow = ModelEntity(mesh: glowPlane, materials: [UnlitMaterial(color: .white)])
             glow.scale = [width * 0.94, 1, depth * 0.97]

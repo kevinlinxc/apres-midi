@@ -27,6 +27,18 @@ struct ApresSong: Identifiable, Hashable {
     /// Stop after this bar (Clair de Lune's first 40% ends at bar 26, before *Un poco mosso*).
     let lastBar: Int?
 
+    /// Printed pages for practice mode (page-1.png, page-2.png, ... from tools/build_pages.py).
+    var pageURLs: [URL] {
+        guard let folder = Bundle.main.resourceURL?.appending(path: "ApresData/Scores/\(scoreID)"),
+              let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return [] }
+        let pages = files.compactMap { url -> (Int, URL)? in
+            let name = url.deletingPathExtension().lastPathComponent
+            guard name.hasPrefix("page-"), let n = Int(name.dropFirst(5)) else { return nil }
+            return (n, url)
+        }
+        return pages.sorted { $0.0 < $1.0 }.map(\.1)
+    }
+
     static let all: [ApresSong] = [
         ApresSong(id: "clair-de-lune", title: "Clair de Lune", subtitle: "Debussy · full piece", scoreID: "clair-de-lune", lastBar: nil),
         ApresSong(id: "clair-de-lune-40", title: "Clair de Lune, first 40%", subtitle: "Debussy · to the end of the rolled chords, bar 26", scoreID: "clair-de-lune", lastBar: 26),

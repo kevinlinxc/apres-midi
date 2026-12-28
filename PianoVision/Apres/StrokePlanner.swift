@@ -18,8 +18,10 @@ enum StrokePlanner {
         guard !notes.isEmpty, !colours.isEmpty else { return [] }
         // Pace the painting like a painter would: the broad block-in takes the opening of the piece
         // a few big strokes at a time, and the fine work speeds up toward the end. Each layer gets a
-        // fixed share of the notes, split across its strokes.
-        let layerShare: [Double] = [0.12, 0.14, 0.2, 0.26, 0.28]
+        // fixed share of the notes, split across its strokes. The block-in (layer 0) alone covers
+        // the canvas several times over, so it gets the biggest share: given less, the canvas looked
+        // finished a quarter of the way through.
+        let layerShare: [Double] = [0.42, 0.2, 0.14, 0.12, 0.12]
         var layerCounts = [Int: Int]()
         for entry in plan.palette { for stroke in entry.strokes { layerCounts[stroke.layer, default: 0] += 1 } }
         func weight(_ stroke: PlannedStroke) -> Double {
@@ -69,10 +71,16 @@ enum StrokePlanner {
                 }
                 return lo
             }
+            // Ease in: early notes lay down a little paint each, later ones more, so the canvas
+            // fills gradually and only looks complete near the end of the piece.
+            func eased(_ t: Double) -> Double { pow(t, 1.4) }
+            var lower = 0
             for (k, noteIndex) in noteIndices.enumerated() {
-                let lower = k == 0 ? 0 : index(at: colourTotal * Double(k) / Double(noteIndices.count))
-                let upper = k == noteIndices.count - 1 ? strokes.count : index(at: colourTotal * Double(k + 1) / Double(noteIndices.count))
+                let t = Double(k + 1) / Double(noteIndices.count)
+                var upper = k == noteIndices.count - 1 ? strokes.count : index(at: colourTotal * eased(t))
+                upper = min(max(upper, lower + 1), strokes.count)   // every note paints something
                 let range = lower..<max(upper, lower)
+                lower = range.upperBound
                 var centre = SIMD2<Float>(repeating: 0)
                 var direction = SIMD2<Float>(repeating: 0)
                 for stroke in strokes[range] {

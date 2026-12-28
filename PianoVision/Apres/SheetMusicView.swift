@@ -83,3 +83,76 @@ private struct TileImage: View {
         }
     }
 }
+
+// MARK: - Practice mode
+
+/// Practice: no visuals, just the printed pages of the selected piece. Swipe (pinch and drag)
+/// left or right to turn the page.
+struct PracticeView: View {
+    static let windowID = "practice"
+
+    @Environment(AppModel.self) private var appModel
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
+    @State private var page = 0
+
+    var body: some View {
+        let song = appModel.stage.song
+        let pages = song.pageURLs
+        TabView(selection: $page) {
+            ForEach(pages.indices, id: \.self) { index in
+                PageImage(url: pages[index]).tag(index)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .background(Color.white)
+        .overlay {
+            if pages.isEmpty { Text("No pages for \(song.title)").foregroundStyle(.black) }
+        }
+        .ornament(attachmentAnchor: .scene(.bottom), contentAlignment: .top) {
+            HStack(spacing: 18) {
+                Button("Done", systemImage: "chevron.backward") {
+                    openWindow(id: "home")
+                    dismissWindow(id: Self.windowID)
+                }
+                Divider().frame(height: 26)
+                Button("Previous page", systemImage: "chevron.left") { withAnimation { page -= 1 } }
+                    .labelStyle(.iconOnly)
+                    .disabled(page == 0)
+                Text("\(song.title) · page \(min(page + 1, max(pages.count, 1))) of \(pages.count)")
+                    .monospacedDigit()
+                Button("Next page", systemImage: "chevron.right") { withAnimation { page += 1 } }
+                    .labelStyle(.iconOnly)
+                    .disabled(page >= pages.count - 1)
+            }
+            .padding(.horizontal, 22).padding(.vertical, 12)
+            .glassBackgroundEffect(in: .capsule)
+        }
+        .task {
+            // No visuals in practice: close the immersive space so you see your real piano.
+            if appModel.immersiveState == .open { await dismissImmersiveSpace() }
+        }
+    }
+}
+
+private struct PageImage: View {
+    let url: URL
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().interpolation(.high).scaledToFit()
+            } else {
+                Color.white
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.white)
+        .task(id: url) {
+            let url = url
+            image = await Task.detached { UIImage(contentsOfFile: url.path)?.preparingForDisplay() }.value
+        }
+    }
+}

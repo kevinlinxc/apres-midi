@@ -37,6 +37,7 @@ final class AppModel {
         sceneRoot.addChild(cursorRoot)
         keyboardEntity.addChild(guides.root)
         keyboardEntity.addChild(stage.dark.piano)
+        keyboardEntity.addChild(stage.notesLayer)
         sceneRoot.addChild(stage.root)
         stage.keyboardEntity = keyboardEntity
         stage.geometry = tracker.geometry
@@ -142,9 +143,23 @@ final class AppModel {
             stage.dark.rebuild(for: tracker.geometry)
         }
         keyboardEntity.transform = Transform(matrix: tracker.keyboardTransform)
-        guides.root.isEnabled = (showKeyGuides || tracker.isCalibrating || !tracker.isCalibrated) && !stage.darkRoom
+        keepBehindUI(sceneRoot)
+        guides.root.isEnabled = tracker.isCalibrating || ((showKeyGuides || !tracker.isCalibrated) && !stage.darkRoom)
         updateCursors()
         stage.update(deltaTime: deltaTime, time: now)
+    }
+
+    /// Draw every model behind flat UI regardless of depth, so the sheet music (and windows) are
+    /// never covered by the visuals rising off the keys. Visuals are created all over the place,
+    /// so new ones are tagged here each frame rather than at every creation site.
+    private static let behindUI = ModelSortGroupComponent(group: .planarUIAlwaysBehind, order: 0)
+
+    private func keepBehindUI(_ entity: Entity) {
+        if entity is ViewAttachmentEntity { return }
+        if entity.components.has(ModelComponent.self), !entity.components.has(ModelSortGroupComponent.self) {
+            entity.components.set(Self.behindUI)
+        }
+        for child in entity.children { keepBehindUI(child) }
     }
 
     /// Small spheres on fingertips and captured points while calibrating.

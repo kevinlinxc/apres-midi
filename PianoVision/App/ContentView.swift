@@ -109,6 +109,7 @@ private struct ConnectionSection: View {
 
 private struct KeyboardSection: View {
     @Environment(AppModel.self) private var appModel
+    @Environment(\.openImmersiveSpace) private var openImmersiveSpace
 
     var body: some View {
         @Bindable var appModel = appModel
@@ -123,27 +124,34 @@ private struct KeyboardSection: View {
             case .idle:
                 Button("Auto-detect: play across the keyboard", systemImage: "wand.and.stars") {
                     tracker.beginAutoCalibration()
+                    Task { await showVisuals() }
                 }
                 Button("Calibrate by marking A0 and C8", systemImage: "hand.pinch") {
                     tracker.beginManualCalibration()
+                    Task { await showVisuals() }
                 }
                 if tracker.isCalibrated {
                     Button("Forget saved position", systemImage: "trash", role: .destructive) {
                         tracker.clearCalibration()
                     }
                 }
-            case let .auto(samples, progress):
+            case let .auto(notes, lowest, highest, _):
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Play single notes with one finger, spread from the low end to the high end of the keyboard. Lift your other hand off the keys.")
-                    ProgressView(value: progress) { Text("\(samples) notes captured") }
+                    Text("Play single notes with one finger, spread from the low end to the high end of the keyboard. Lift your other hand off the keys. Calibration keeps listening until you tap Finish calibration.")
+                    if let lowest, let highest {
+                        Text("\(notes) different note\(notes == 1 ? "" : "s"), \(NoteName.name(lowest)) to \(NoteName.name(highest))")
+                            .monospacedDigit()
+                    } else {
+                        Text("No notes yet")
+                    }
                 }
-                Button("Cancel", role: .cancel) { tracker.cancelCalibration() }
+                CalibrationStopButtons()
             case .markLow:
                 Text("Step 1 of 2: put your index fingertip on the middle of the lowest key (A0) and pinch your thumb to it, or just press A0.")
-                Button("Cancel", role: .cancel) { tracker.cancelCalibration() }
+                CalibrationStopButtons()
             case .markHigh:
                 Text("Step 2 of 2: now do the same on the highest key (C8).")
-                Button("Cancel", role: .cancel) { tracker.cancelCalibration() }
+                CalibrationStopButtons()
             }
 
             Toggle("Show key outlines", isOn: $appModel.showKeyGuides)
@@ -156,11 +164,19 @@ private struct KeyboardSection: View {
         } header: {
             Text("Keyboard placement")
         } footer: {
-            if appModel.immersiveState != .open {
-                Text("Open the visuals first: hand tracking only runs while they're showing.")
-            } else {
-                Text("The position is saved with a world anchor, so it comes back next time you're in the same room.")
-            }
+            Text("The position is saved with a world anchor, so it comes back next time you're in the same room.")
+        }
+    }
+
+    /// Hand tracking only runs inside the immersive space, so calibrating opens it.
+    private func showVisuals() async {
+        guard appModel.immersiveState == .closed else { return }
+        appModel.immersiveState = .opening
+        switch await openImmersiveSpace(id: AppModel.immersiveSpaceID) {
+        case .opened: break
+        default:
+            appModel.immersiveState = .closed
+            appModel.tracker.cancelCalibration()
         }
     }
 }
@@ -225,5 +241,26 @@ private struct ModeInfo: Identifiable {
         id = type.id
         name = type.displayName
         image = type.systemImage
+    }
+}
+
+// MARK: - Stopping calibration
+
+/// Finish / Cancel for calibration. Shown in Piano setup and, while calibrating, under the home window,
+/// so there's always a way to stop even after the setup sheet is closed.
+struct CalibrationStopButtons: View {
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        let tracker = appModel.tracker
+        HStack(spacing: 12) {
+            if case .auto = tracker.calibration {
+                Button("Finish calibration", systemImage: "stop.circle.fill") { tracker.stopCalibration() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+            }
+            Button("Cancel calibration", systemImage: "xmark") { tracker.cancelCalibration() }
+                .buttonStyle(.bordered)
+        }
     }
 }

@@ -51,7 +51,7 @@
 		0BE25EDAF5EB4574CA5B27C2 /* ApresStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApresStage.swift; sourceTree = "<group>"; };
 		16B93513E10BCE1D1A511B8A /* MIDIFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MIDIFile.swift; sourceTree = "<group>"; };
 		1920E11A8688A6096E0BC7C3 /* DemoPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoPlayer.swift; sourceTree = "<group>"; };
-		1CB86626BDFDC9F4D995FFC0 /* PianoVision.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PianoVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1CB86626BDFDC9F4D995FFC0 /* PianoVision.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PianoVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		230B063345DD5B40CD338227 /* ApresHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApresHomeView.swift; sourceTree = "<group>"; };
 		231ABD2802793FEF402332D0 /* SheetMusicView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SheetMusicView.swift; sourceTree = "<group>"; };
 		24BFA5BAFF9624C52B2373D2 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
@@ -305,6 +305,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = X54ATANGCP;
 				GCC_OPTIMIZATION_LEVEL = s;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
@@ -326,6 +327,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = X54ATANGCP;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Après-midi";

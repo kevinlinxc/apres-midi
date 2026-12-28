@@ -12,7 +12,8 @@ final class KeyboardTracker {
     enum Calibration: Equatable {
         case idle
         /// Auto-detect: play single notes across the keyboard and we fit the keyboard line.
-        case auto(samples: Int, progress: Float)
+        /// Keeps listening until the player taps Done; the outlines follow the fit as they play.
+        case auto(notes: Int, lowest: UInt8?, highest: UInt8?, hasFit: Bool)
         /// Manual: mark A0, then C8 (pinch with your index fingertip on the key, or just press it).
         case markLow
         case markHigh(low: SIMD3<Float>)
@@ -69,6 +70,8 @@ final class KeyboardTracker {
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var hands: [HandAnchor.Chirality: HandState] = [:]
     @ObservationIgnored private var autoCalibrator = AutoCalibrator()
+    /// Placement from before calibration started, restored if it's cancelled.
+    @ObservationIgnored private var placementBeforeCalibration: (transform: simd_float4x4, geometry: KeyboardGeometry, calibrated: Bool, status: String)?
     @ObservationIgnored private var savedAnchorID: UUID? = UserDefaults.standard.string(forKey: Keys.anchorID).flatMap { UUID(uuidString: $0) }
 
     private struct HandState {
@@ -149,15 +152,39 @@ final class KeyboardTracker {
     func beginAutoCalibration() {
         autoCalibrator = AutoCalibrator()
         capturedPoints = []
-        calibration = .auto(samples: 0, progress: 0)
+        placementBeforeCalibration = (baseTransform, geometry, isCalibrated, status)
+        calibration = .auto(notes: 0, lowest: nil, highest: nil, hasFit: false)
     }
 
     func beginManualCalibration() {
         capturedPoints = []
+        placementBeforeCalibration = nil
         calibration = .markLow
     }
 
+    /// The player's stop button. Auto-detect keeps the fit from every note played; if there isn't
+    /// a usable fit yet (or in manual marking), it stops and keeps the previous position.
+    func stopCalibration() {
+        guard case .auto = calibration else { return cancelCalibration() }
+        if let result = autoCalibrator.fit() {
+            finish(low: result.low, high: result.high)
+            if calibration == .idle {
+                status = String(format: "Auto-calibrated from %d notes (fit error %.1f mm)", result.notesUsed, result.rms * 1000)
+                return
+            }
+        }
+        cancelCalibration()
+        status = "Stopped: not enough spread-out notes to place the keyboard, so the previous position was kept."
+    }
+
     func cancelCalibration() {
+        if case .auto = calibration, let before = placementBeforeCalibration {
+            baseTransform = before.transform
+            geometry = before.geometry
+            isCalibrated = before.calibrated
+            status = before.status
+        }
+        placementBeforeCalibration = nil
         calibration = .idle
         capturedPoints = []
     }
@@ -183,12 +210,15 @@ final class KeyboardTracker {
         case .auto:
             guard let tip = pressingFingertip() else { return }
             capturedPoints.append(tip)
-            if let result = autoCalibrator.add(note: note, fingertip: tip) {
-                finish(low: result.low, high: result.high)
-                status = String(format: "Auto-calibrated (fit error %.1f mm)", result.rms * 1000)
-            } else {
-                calibration = .auto(samples: autoCalibrator.samples.count, progress: autoCalibrator.progress)
+            autoCalibrator.add(note: note, fingertip: tip)
+            let result = autoCalibrator.fit()
+            // Preview the fit live so the outlines snap onto the keys as more notes come in.
+            if let result, place(low: result.low, high: result.high) {
+                status = String(format: "Fit error %.1f mm", result.rms * 1000)
+                    + (result.notesSetAside > 0 ? " (\(result.notesSetAside) stray note\(result.notesSetAside == 1 ? "" : "s") left out)" : "")
             }
+            calibration = .auto(notes: autoCalibrator.distinctNotes, lowest: autoCalibrator.lowestNote,
+                                highest: autoCalibrator.highestNote, hasFit: result != nil)
         case .markLow:
             if note == KeyboardGeometry.lowestNote, let tip = pressingFingertip() { markLow(tip) }
         case let .markHigh(low):
@@ -209,14 +239,15 @@ final class KeyboardTracker {
         calibration = .markHigh(low: point)
     }
 
-    private func finish(low: SIMD3<Float>, high: SIMD3<Float>) {
+    /// Moves the keyboard to span `low`...`high` without saving. False if that can't be an 88-key piano.
+    @discardableResult
+    private func place(low: SIMD3<Float>, high: SIMD3<Float>) -> Bool {
         var along = high - low
         along.y = 0
         let distance = simd_length(along)
         guard distance > 0.6, distance < 2.0 else {
-            status = String(format: "Those points are %.0f cm apart, which doesn't look like an 88-key piano. Try again.", distance * 100)
-            calibration = .idle
-            return
+            status = String(format: "Those points are %.0f cm apart, which doesn't look like an 88-key piano.", distance * 100)
+            return false
         }
         let x = along / distance
         let y = SIMD3<Float>(0, 1, 0)
@@ -224,8 +255,21 @@ final class KeyboardTracker {
         let origin = SIMD3<Float>(low.x, (low.y + high.y) / 2, low.z)
         baseTransform = simd_float4x4(SIMD4(x, 0), SIMD4(y, 0), SIMD4(z, 0), SIMD4(origin, 1))
         geometry.whiteKeyWidth = distance / KeyboardGeometry.whiteKeySpan
+        return true
+    }
+
+    private func finish(low: SIMD3<Float>, high: SIMD3<Float>) {
+        guard place(low: low, high: high) else {
+            // Auto-detect keeps listening so more notes can fix it; manual marking starts over.
+            if case .auto = calibration { return }
+            status += " Try again."
+            calibration = .idle
+            return
+        }
         isCalibrated = true
         calibration = .idle
+        placementBeforeCalibration = nil
+        capturedPoints = []
         status = String(format: "Calibrated: key width %.1f mm", geometry.whiteKeyWidth * 1000)
         UserDefaults.standard.set(Double(geometry.whiteKeyWidth), forKey: Keys.keyWidth)
         Task { await persistAnchor(baseTransform) }

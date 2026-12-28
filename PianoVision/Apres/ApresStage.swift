@@ -14,6 +14,16 @@ final class ApresStage {
     var painting: ApresPainting = ApresPainting.all[0]
     var song: ApresSong = ApresSong.all[1]
     var showSheetMusic = true
+    /// The pill's eye: hides every visual (notes, sheet music, canvas, flights) while the piece
+    /// carries on underneath, so they're all back as they were when you show them again.
+    var visualsHidden = false {
+        didSet {
+            root.isEnabled = !visualsHidden
+            notesLayer.isEnabled = !visualsHidden
+        }
+    }
+    /// Holds the notes rising off the keys; lives in keyboard space.
+    @ObservationIgnored let notesLayer = Entity()
 
     // MARK: Progress
 
@@ -34,13 +44,24 @@ final class ApresStage {
     /// World space.
     @ObservationIgnored let root = Entity()
     @ObservationIgnored let canvasRoot = Entity()
-    /// Holds the sheet music panel; follows your head.
+    /// Holds the sheet music panel; follows your head until you move it by its grab bar.
     @ObservationIgnored let sheetHolder = Entity()
+    /// A bar under the sheet music, like a window's: pinch and drag it to put the music anywhere.
+    @ObservationIgnored private let sheetHandle = ModelEntity(
+        mesh: .generateBox(width: 0.16, height: 0.012, depth: 0.004, cornerRadius: 0.006),
+        materials: [UnlitMaterial(color: UIColor(white: 0.85, alpha: 1))])
+    @ObservationIgnored private var sheetHandleFitted = false
+    /// Bottom edge of the music panel below the holder's origin (metres), once measured.
+    @ObservationIgnored private var sheetPanelBottom: Float = -0.1
+    /// Which way the sheet music faces this piece: worked out once, toward your eyes.
+    @ObservationIgnored private var sheetFacing: simd_quatf?
+    @ObservationIgnored private var sheetDragStart: (entity: SIMD3<Float>, hand: SIMD3<Float>)?
+    /// Once moved, the sheet music stays exactly where you left it (for the rest of the session).
+    private(set) var sheetPlaced = false
     @ObservationIgnored weak var keyboardEntity: Entity?
     @ObservationIgnored var geometry = KeyboardGeometry()
     @ObservationIgnored var devicePose: () -> simd_float4x4? = { nil }
 
-    @ObservationIgnored private let headAnchor = AnchorEntity(.head, trackingMode: .continuous)
     @ObservationIgnored private let canvasPlane = ModelEntity()
     @ObservationIgnored private let revealPlane = ModelEntity()
     @ObservationIgnored private let frame = Entity()
@@ -76,11 +97,11 @@ final class ApresStage {
     @ObservationIgnored private let unitPlane = MeshResource.generatePlane(width: 1, height: 1)
     @ObservationIgnored private let brushTexture = ApresStage.makeBrushTexture()
     /// The black room: the real room is hidden and a lit piano stands in for the real one.
-    var darkRoom = false { didSet { dark.isEnabled = darkRoom } }
+    var darkRoom = true { didSet { dark.isEnabled = darkRoom } }
     @ObservationIgnored let dark = DarkRoom()
     @ObservationIgnored private var dragStart: (entity: SIMD3<Float>, hand: SIMD3<Float>)?
 
-    static let canvasWidth: Float = 1.2
+    static let canvasWidth: Float = 0.9
 
     /// A column of light growing out of a held key.
     private final class RisingNote {
@@ -104,14 +125,20 @@ final class ApresStage {
     init() {
         root.addChild(canvasRoot)
         root.addChild(sheetHolder)
-        root.addChild(headAnchor)
         canvasRoot.addChild(frame)
         canvasRoot.addChild(canvasPlane)
         canvasRoot.addChild(revealPlane)
         canvasRoot.isEnabled = false
         sheetHolder.isEnabled = false
+        dark.isEnabled = darkRoom   // didSet doesn't run for the initial value
         canvasRoot.components.set(InputTargetComponent())
         canvasRoot.components.set(HoverEffectComponent())
+        sheetHandle.components.set(OpacityComponent(opacity: 0.6))
+        sheetHandle.components.set(InputTargetComponent())
+        sheetHandle.components.set(HoverEffectComponent())
+        // Generous hit area so it's easy to pinch.
+        sheetHandle.components.set(CollisionComponent(shapes: [.generateBox(width: 0.24, height: 0.05, depth: 0.03)]))
+        sheetHolder.addChild(sheetHandle)
         root.addChild(dark.ambience)
     }
 
@@ -139,6 +166,10 @@ final class ApresStage {
         }
         stepIndex = 0
         notesPlayed = 0
+        // Each piece starts with the canvas and sheet music back in their places by the keyboard.
+        canvasPlaced = false
+        sheetPlaced = false
+        sheetFacing = nil
         painted = []
         finaleStarted = false
         revealStart = nil
@@ -147,6 +178,7 @@ final class ApresStage {
 
     func stop() {
         phase = .idle
+        visualsHidden = false
         clearNotes()
     }
 
@@ -188,7 +220,7 @@ final class ApresStage {
         rise.entity.addChild(core)
         rise.entity.addChild(halo)
         rise.entity.addChild(plate)
-        keyboardEntity.addChild(rise.entity)
+        notesLayer.addChild(rise.entity)
         rising[note] = rise
         layout(rise)
 
@@ -264,8 +296,13 @@ final class ApresStage {
         }
         canvas?.update(deltaTime: Double(dt), time: time)
         updateSheetHolder(dt)
+        if canvasRoot.isEnabled { placeCanvas() }
         updateFinish(time)
     }
+
+    /// Notes grow up and back, leaning away from you at 45°, rather than straight up.
+    static let riseTilt = simd_quatf(angle: -.pi / 4, axis: [1, 0, 0])
+    static let riseAxis = riseTilt.act([0, 1, 0])
 
     private func layout(_ note: RisingNote) {
         let top = geometry.keyTop(note.note)
@@ -275,9 +312,11 @@ final class ApresStage {
         let pulse = 1 + 0.08 * sin(note.age * 9 + Float(note.note))
         let h = note.height
         note.core.scale = [width * 0.35, h, width * 0.25]
-        note.core.position = [0, note.lift + h / 2, 0]
+        note.core.orientation = Self.riseTilt
+        note.core.position = Self.riseAxis * (note.lift + h / 2)
         note.halo.scale = [width * 1.1 * pulse, h * 1.08, width * 0.8 * pulse]
-        note.halo.position = [0, note.lift + h * 0.54, 0]
+        note.halo.orientation = Self.riseTilt
+        note.halo.position = Self.riseAxis * (note.lift + h * 0.54)
         note.plate.scale = [width * 2.2 * pulse, width * 2.2 * pulse, 1]
         note.plate.position = [0, 0.001, 0]
     }
@@ -286,8 +325,8 @@ final class ApresStage {
 
     private func launchFlight(from note: RisingNote, scoreIndex: Int) {
         guard let plan, let keyboardEntity else { note.entity.removeFromParent(); return }
-        let base = note.entity.convert(position: [0, note.lift, 0], to: nil)
-        let top = note.entity.convert(position: [0, note.lift + note.height, 0], to: nil)
+        let base = note.entity.convert(position: Self.riseAxis * note.lift, to: nil)
+        let top = note.entity.convert(position: Self.riseAxis * (note.lift + note.height), to: nil)
         let right = simd_normalize(keyboardEntity.convert(direction: [1, 0, 0], to: nil))
         let width = geometry.keyWidth(note.note)
         feeding.append(note)
@@ -474,20 +513,32 @@ final class ApresStage {
         frame.addChild(back)
         canvasRoot.components.set(CollisionComponent(shapes: [.generateBox(width: canvasSize.x + 0.07, height: canvasSize.y + 0.07, depth: 0.04)]))
         canvasRoot.isEnabled = true
-        if !canvasPlaced { placeCanvas() }
+        placeCanvas()
     }
 
     /// Stand the canvas up about a metre behind the piano, raised above it, facing you.
+    /// Until you drag it, the canvas follows the keyboard every frame (so it's right even if the
+    /// keyboard's saved position is found after play starts), square to the keys.
     func placeCanvas() {
-        guard let keyboardEntity else { return }
+        guard !canvasPlaced, let keyboardEntity else { return }
         let height = canvasSize.y
-        let local = SIMD3<Float>(geometry.centerX, 0.22 + height / 2, -geometry.whiteKeyDepth - 1.0)
-        canvasRoot.position = keyboardEntity.convert(position: local, to: nil)
-        // Keep it upright: only the keyboard's heading.
+        let local = SIMD3<Float>(geometry.centerX, 0.22 + height / 2, -geometry.whiteKeyDepth - 1.4)
+        canvasRoot.setPosition(keyboardEntity.convert(position: local, to: nil), relativeTo: nil)
+        canvasRoot.setOrientation(Self.keyboardHeading(keyboardEntity), relativeTo: nil)
+    }
+
+    /// Turn (yaw) and tilt (pitch) so a panel at `position` faces `eye` square on.
+    private static func facing(from position: SIMD3<Float>, toward eye: SIMD3<Float>) -> simd_quatf {
+        let toEye = normalize(eye - position)
+        return simd_quatf(angle: atan2(toEye.x, toEye.z), axis: [0, 1, 0])
+            * simd_quatf(angle: -asin(toEye.y), axis: [1, 0, 0])
+    }
+
+    /// The keyboard's heading only, so things placed by it stand upright and parallel to the keys
+    /// even if the saved keyboard pose has a slight tilt.
+    private static func keyboardHeading(_ keyboardEntity: Entity) -> simd_quatf {
         let forward = keyboardEntity.convert(direction: [0, 0, 1], to: nil)
-        let yaw = atan2(forward.x, forward.z)
-        canvasRoot.orientation = simd_quatf(angle: yaw, axis: [0, 1, 0])
-        canvasPlaced = true
+        return simd_quatf(angle: atan2(forward.x, forward.z), axis: [0, 1, 0])
     }
 
     // MARK: Dragging the canvas
@@ -522,25 +573,63 @@ final class ApresStage {
         let visible = showSheetMusic && (phase == .playing || phase == .finished)
         sheetHolder.isEnabled = visible
         guard visible else { return }
-        // Low in your view, tilted up toward you, following with a little lag so it feels calm.
-        let offset = SIMD3<Float>(0, -0.3, -0.85)
-        if let head = devicePose() {
-            if sheetHolder.parent !== root { root.addChild(sheetHolder) }
-            let headPosition = SIMD3<Float>(head.columns.3.x, head.columns.3.y, head.columns.3.z)
-            var forward = -SIMD3<Float>(head.columns.2.x, 0, head.columns.2.z)
-            if length(forward) < 0.01 { forward = [0, 0, -1] }
-            forward = normalize(forward)
-            let yaw = atan2(-forward.x, -forward.z)
-            let targetRotation = simd_quatf(angle: yaw, axis: [0, 1, 0]) * simd_quatf(angle: 0.3, axis: [1, 0, 0])
-            let target = headPosition + forward * -offset.z + SIMD3<Float>(0, offset.y, 0)
-            let k = min(dt * 3, 1)
-            sheetHolder.position += (target - sheetHolder.position) * k
-            sheetHolder.orientation = simd_slerp(sheetHolder.orientation, targetRotation, k)
-        } else {
-            if sheetHolder.parent !== headAnchor { headAnchor.addChild(sheetHolder) }
-            sheetHolder.position = offset
-            sheetHolder.orientation = simd_quatf(angle: 0.3, axis: [1, 0, 0])
+        fitSheetHandle()
+        if sheetPlaced { return }
+        // Like a music stand: upright, centred along the keyboard, standing just behind the far
+        // (top) edge of the keys with its grab bar clear of them. Follows the keyboard, not your head.
+        guard let keyboardEntity else { return }
+        if sheetHolder.parent !== root { root.addChild(sheetHolder) }
+        let local = SIMD3<Float>(geometry.centerX, 0.08 - sheetPanelBottom, -geometry.whiteKeyDepth - 0.22)
+        let position = keyboardEntity.convert(position: local, to: nil)
+        sheetHolder.setPosition(position, relativeTo: nil)
+        // Square to the keyboard, tilted back so it's perpendicular to your line of sight as play
+        // starts (most comfortable to read), then held there so it doesn't swim as you look around.
+        if sheetFacing == nil, let head = devicePose() {
+            let heading = Self.keyboardHeading(keyboardEntity)
+            let toEye = SIMD3<Float>(head.columns.3.x, head.columns.3.y, head.columns.3.z) - position
+            let forward = heading.act([0, 0, 1])
+            let tilt = -atan2(toEye.y, max(simd_dot(toEye, forward), 0.05))
+            sheetFacing = heading * simd_quatf(angle: tilt, axis: [1, 0, 0])
         }
+        sheetHolder.setOrientation(sheetFacing ?? Self.keyboardHeading(keyboardEntity), relativeTo: nil)
+    }
+
+    func isSheetHandle(_ entity: Entity) -> Bool { entity === sheetHandle }
+
+
+    func dragSheet(to handPosition: SIMD3<Float>) {
+        if sheetHolder.parent !== root { root.addChild(sheetHolder, preservingWorldTransform: true) }
+        if sheetDragStart == nil { sheetDragStart = (sheetHolder.position(relativeTo: nil), handPosition) }
+        guard let sheetDragStart else { return }
+        sheetHolder.setPosition(sheetDragStart.entity + (handPosition - sheetDragStart.hand), relativeTo: nil)
+        // Turn and tilt to face your eyes from wherever it's put, so it's readable high or low.
+        if let head = devicePose() {
+            let headPosition = SIMD3<Float>(head.columns.3.x, head.columns.3.y, head.columns.3.z)
+            sheetHolder.setOrientation(Self.facing(from: sheetHolder.position(relativeTo: nil), toward: headPosition), relativeTo: nil)
+        }
+        sheetPlaced = true
+    }
+
+    func endSheetDrag() { sheetDragStart = nil }
+
+    /// Back to its place behind the keys, facing you.
+    func resetSheetPlacement() {
+        sheetPlaced = false
+        sheetDragStart = nil
+        sheetFacing = nil
+    }
+
+    /// Sits the grab bar just under the music once the panel's size is known.
+    private func fitSheetHandle() {
+        guard !sheetHandleFitted else { return }
+        let panel = sheetHolder.children.filter { $0 !== sheetHandle }
+            .map { $0.visualBounds(relativeTo: sheetHolder) }
+            .filter { !$0.isEmpty }
+            .reduce(nil as BoundingBox?) { $0?.union($1) ?? $1 }
+        guard let panel, panel.extents.y > 0.01 else { return }
+        sheetHandle.position = [panel.center.x, panel.min.y - 0.03, panel.center.z]
+        sheetPanelBottom = panel.min.y
+        sheetHandleFitted = true
     }
 
     // MARK: Helpers

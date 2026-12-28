@@ -11,6 +11,32 @@ struct PianoVisionApp: App {
                 .environment(appModel)
         }
         .defaultSize(width: 1180, height: 1000)
+        // Coming back from playback: reappear just right of the pill, roughly where it was.
+        .defaultWindowPlacement { _, context in
+            if let pill = context.windows.first(where: { $0.id == PlaybackPill.windowID }) {
+                return WindowPlacement(.trailing(pill))
+            }
+            return WindowPlacement()
+        }
+
+        WindowGroup(id: PracticeView.windowID) {
+            PracticeView()
+                .environment(appModel)
+        }
+        .defaultSize(width: 860, height: 1220)
+
+        WindowGroup(id: PlaybackPill.windowID) {
+            PlaybackPill()
+                .environment(appModel)
+        }
+        .windowStyle(.plain)
+        .windowResizability(.contentSize)
+        .defaultWindowPlacement { _, context in
+            if let home = context.windows.first(where: { $0.id == "home" }) {
+                return WindowPlacement(.leading(home))
+            }
+            return WindowPlacement(.utilityPanel)
+        }
 
         ImmersiveSpace(id: AppModel.immersiveSpaceID) {
             ImmersiveView()

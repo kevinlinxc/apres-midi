@@ -5,6 +5,7 @@ struct ApresHomeView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.openWindow) private var openWindow
     @State private var showingSetup = false
 
     var body: some View {
@@ -45,6 +46,14 @@ struct ApresHomeView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Piano setup", systemImage: "pianokeys") { showingSetup = true }
+                }
+                if appModel.tracker.isCalibrating {
+                    ToolbarItem(placement: .bottomOrnament) {
+                        HStack(spacing: 16) {
+                            Label("Calibrating keyboard", systemImage: "wand.and.stars").foregroundStyle(.secondary)
+                            CalibrationStopButtons()
+                        }
+                    }
                 }
             }
             .sheet(isPresented: $showingSetup) {
@@ -106,6 +115,10 @@ struct ApresHomeView: View {
                         .padding(.horizontal, 36).padding(.vertical, 10)
                 }
                 .buttonStyle(.borderedProminent)
+                Button("Practice: just the sheet music", systemImage: "book.pages") {
+                    openWindow(id: PracticeView.windowID)
+                    dismissWindow(id: "home")
+                }
                 if let error = stage.loadError { Text(error).foregroundStyle(.red).font(.callout) }
             case .loading:
                 ProgressView()
@@ -170,6 +183,11 @@ struct ApresHomeView: View {
             }
         }
         await appModel.stage.start()
+        // Step aside for the painting: collapse into the pill on the left.
+        if appModel.stage.phase == .playing {
+            openWindow(id: PlaybackPill.windowID)
+            dismissWindow(id: "home")
+        }
     }
 }
 
@@ -241,5 +259,96 @@ private struct SongCard: View {
         .buttonStyle(.plain)
         .buttonBorderShape(.roundedRectangle(radius: 24))
         .hoverEffect()
+    }
+}
+
+/// While a piece is playing the home window steps aside and this small pill sits to its left.
+/// Tap it to stop playback and bring the home window back; long-press for the playing options.
+struct PlaybackPill: View {
+    static let windowID = "pill"
+
+    @Environment(AppModel.self) private var appModel
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
+
+    var body: some View {
+        @Bindable var stage = appModel.stage
+        HStack(spacing: 0) {
+            Button { Task { await exitPlayback() } } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "chevron.backward")
+                    if stage.phase == .finished {
+                        Text("Finished")
+                    } else {
+                        Text("\(stage.notesPlayed) / \(stage.totalNotes)").monospacedDigit()
+                    }
+                }
+                .padding(.leading, 22).padding(.trailing, 16).padding(.vertical, 14)
+                .contentShape(.rect)
+            }
+            .hoverEffect()
+            Divider().frame(height: 26)
+            Button { Task { await restart() } } label: {
+                Image(systemName: "arrow.counterclockwise")
+                    .padding(.horizontal, 16).padding(.vertical, 14)
+                    .contentShape(.rect)
+            }
+            .hoverEffect()
+            .disabled(stage.phase == .loading)
+            .accessibilityLabel("Restart")
+            Divider().frame(height: 26)
+            // Everything on or off: the dark room (black surroundings and drawn keys) and all the
+            // visuals (notes, sheet music, canvas). Off leaves just your real piano.
+            Button {
+                stage.visualsHidden.toggle()
+                stage.darkRoom = !stage.visualsHidden
+            } label: {
+                Image(systemName: stage.visualsHidden ? "eye.slash" : "eye.fill")
+                    .foregroundStyle(stage.visualsHidden ? Color.primary : Color.yellow)
+                    .padding(.leading, 16).padding(.trailing, 22).padding(.vertical, 14)
+                    .contentShape(.rect)
+            }
+            .hoverEffect()
+            .accessibilityLabel(stage.visualsHidden ? "Show visuals" : "Hide visuals")
+        }
+        .font(.headline)
+        .buttonStyle(.plain)
+        .glassBackgroundEffect(in: .capsule)
+        .onAppear {
+            // visionOS reopens the last window on launch; if that's the pill with nothing
+            // playing, go back to the home window instead of leaving a lone pill.
+            if appModel.stage.phase == .idle {
+                openWindow(id: "home")
+                dismissWindow(id: Self.windowID)
+            }
+        }
+        .contextMenu {
+            Toggle("Sheet music", isOn: $stage.showSheetMusic)
+            if stage.sheetPlaced {
+                Button("Bring sheet music back", systemImage: "arrow.uturn.backward") { stage.resetSheetPlacement() }
+            }
+            Button(appModel.demo.isPlaying ? "Stop playing for me" : "Play it for me",
+                   systemImage: appModel.demo.isPlaying ? "stop.fill" : "wand.and.stars") {
+                appModel.togglePlayForMe()
+            }
+        }
+    }
+
+    /// From the top: a blank canvas and the sheet music back at the first bar.
+    private func restart() async {
+        if appModel.demo.isPlaying { appModel.togglePlayForMe() }  // also lifts any held notes
+        appModel.stage.stop()
+        await appModel.stage.start()
+    }
+
+    /// Leaving play mode closes the visuals too, so they aren't left on ("Hide visuals" in
+    /// Piano setup); Play opens them again.
+    private func exitPlayback() async {
+        appModel.demo.stop()
+        appModel.stage.stop()
+        openWindow(id: "home")
+        if appModel.immersiveState == .open { await dismissImmersiveSpace() }
+        dismissWindow(id: Self.windowID)
     }
 }

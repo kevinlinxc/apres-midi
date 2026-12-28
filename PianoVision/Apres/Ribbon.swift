@@ -343,7 +343,9 @@ final class RibbonFlight {
 
     /// Where the head of the ribbon is `t` seconds after the key was let go.
     private func position(_ t: Float) -> SIMD3<Float> {
-        let up = SIMD3<Float>(0, 1, 0)
+        // Along the pillar, which leans back from the key rather than standing straight up.
+        let pillar = setup.pillarTop - setup.pillarBase
+        let up = simd_length(pillar) > 1e-4 ? simd_normalize(pillar) : SIMD3<Float>(0, 1, 0)
         if t <= 0 {
             // Still inside the column of light: the ribbon is the pillar, peeling up from its top.
             let height = simd_distance(setup.pillarBase, setup.pillarTop)
